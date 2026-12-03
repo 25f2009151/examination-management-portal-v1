@@ -39,7 +39,9 @@ def create_app(config_class=Config):
         seed_admin()
 
     from routes.auth import auth_bp
+    from routes.admin import admin_bp
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     @app.route("/")
     def index():
