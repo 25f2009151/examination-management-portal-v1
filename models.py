@@ -43,3 +43,48 @@ class ExaminerProfile(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="examiner_profile")
+    assigned_exams = db.relationship(
+        "Examination", secondary="examination_examiners", back_populates="assigned_examiners"
+    )
+
+
+examination_examiners = db.Table(
+    "examination_examiners",
+    db.Column("examination_id", db.Integer, db.ForeignKey("examinations.id"), primary_key=True),
+    db.Column("examiner_id", db.Integer, db.ForeignKey("examiner_profiles.id"), primary_key=True),
+)
+
+
+class Course(db.Model):
+    __tablename__ = "courses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(30), unique=True, nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    description = db.Column(db.Text)
+    status = db.Column(db.String(20), nullable=False, default="Active")  # Active, Inactive
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    examinations = db.relationship("Examination", back_populates="course")
+
+
+class Examination(db.Model):
+    __tablename__ = "examinations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    course_id = db.Column(db.Integer, db.ForeignKey("courses.id"), nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    exam_type = db.Column(db.String(40), nullable=False)  # Viva, Practical, Project Demo, Assessment
+    duration = db.Column(db.Integer, nullable=False)  # duration in minutes
+    max_marks = db.Column(db.Integer, nullable=False, default=100)
+    slot_creation_start = db.Column(db.DateTime)
+    slot_creation_end = db.Column(db.DateTime)
+    slot_booking_start = db.Column(db.DateTime)
+    slot_booking_end = db.Column(db.DateTime)
+    status = db.Column(db.String(30), nullable=False, default="Draft")  # Draft, Slot Creation, Booking Open, Closed, Completed
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    course = db.relationship("Course", back_populates="examinations")
+    assigned_examiners = db.relationship(
+        "ExaminerProfile", secondary="examination_examiners", back_populates="assigned_exams"
+    )
