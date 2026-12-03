@@ -11,3 +11,4 @@ An Examination Management Portal web application built for **Modern Application 
 ## Issues & fixes
 
 - **M0:** Initialized repo had an empty `README.md` on `origin/main` from GitHub setup; overwrote it with the project overview and `.gitignore` rules so `venv/`, `__pycache__/`, `*.db`, and `instance/` are excluded cleanly.
+- **M1:** Calling `db.create_all()` before importing `models.py` would skip table creation; imported `models` explicitly in `app.py` and checked `User.query.filter_by(role="admin").first()` before seeding so restarts never create duplicate admins.
