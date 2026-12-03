@@ -41,6 +41,15 @@ def login():
             flash("Your account has been deactivated. Contact admin.", "danger")
             return render_template("auth/login.html")
 
+        if user.role == "examiner":
+            profile = user.examiner_profile
+            if profile is None or profile.status == "pending":
+                flash("Your examiner account is waiting for approval from admin.", "warning")
+                return render_template("auth/login.html")
+            if profile.status != "approved":
+                flash("Your examiner account has been deactivated. Contact admin.", "danger")
+                return render_template("auth/login.html")
+
         login_user(user)
         flash(f"Welcome back, {user.full_name}!", "success")
         return redirect(url_for("index"))
