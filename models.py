@@ -23,6 +23,7 @@ class User(UserMixin, db.Model):
     examiner_profile = db.relationship(
         "ExaminerProfile", back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
+    bookings = db.relationship("Booking", back_populates="student", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -46,6 +47,7 @@ class ExaminerProfile(db.Model):
     assigned_exams = db.relationship(
         "Examination", secondary="examination_examiners", back_populates="assigned_examiners"
     )
+    slots = db.relationship("ExaminationSlot", back_populates="examiner")
 
 
 examination_examiners = db.Table(
@@ -91,6 +93,9 @@ class Examination(db.Model):
     rubrics = db.relationship(
         "ExaminationRubric", back_populates="examination", cascade="all, delete-orphan"
     )
+    slots = db.relationship(
+        "ExaminationSlot", back_populates="examination", cascade="all, delete-orphan"
+    )
 
 
 class ExaminationRubric(db.Model):
@@ -104,3 +109,67 @@ class ExaminationRubric(db.Model):
     description = db.Column(db.Text)
 
     examination = db.relationship("Examination", back_populates="rubrics")
+
+
+class ExaminationSlot(db.Model):
+    __tablename__ = "examination_slots"
+
+    id = db.Column(db.Integer, primary_key=True)
+    examination_id = db.Column(db.Integer, db.ForeignKey("examinations.id"), nullable=False)
+    examiner_id = db.Column(db.Integer, db.ForeignKey("examiner_profiles.id"), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    start_time = db.Column(db.Time, nullable=False)
+    end_time = db.Column(db.Time, nullable=False)
+    max_capacity = db.Column(db.Integer, nullable=False)
+    available_seats = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Available")  # Available, Full, Cancelled, Completed
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    examination = db.relationship("Examination", back_populates="slots")
+    examiner = db.relationship("ExaminerProfile", back_populates="slots")
+    bookings = db.relationship("Booking", back_populates="slot", cascade="all, delete-orphan")
+
+
+class Booking(db.Model):
+    __tablename__ = "bookings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"), nullable=False)
+    booking_date = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Booked")  # Booked, Cancelled, Completed
+
+    student = db.relationship("User", back_populates="bookings")
+    slot = db.relationship("ExaminationSlot", back_populates="bookings")
+    evaluation = db.relationship(
+        "Evaluation", back_populates="booking", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class Evaluation(db.Model):
+    __tablename__ = "evaluations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    booking_id = db.Column(db.Integer, db.ForeignKey("bookings.id"), unique=True, nullable=False)
+    examiner_id = db.Column(db.Integer, db.ForeignKey("examiner_profiles.id"), nullable=False)
+    total_marks = db.Column(db.Float, nullable=False, default=0.0)
+    remarks = db.Column(db.Text)
+    evaluated_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    booking = db.relationship("Booking", back_populates="evaluation")
+    examiner = db.relationship("ExaminerProfile")
+    criterion_scores = db.relationship(
+        "EvaluationScore", back_populates="evaluation", cascade="all, delete-orphan"
+    )
+
+
+class EvaluationScore(db.Model):
+    __tablename__ = "evaluation_scores"
+
+    id = db.Column(db.Integer, primary_key=True)
+    evaluation_id = db.Column(db.Integer, db.ForeignKey("evaluations.id"), nullable=False)
+    rubric_id = db.Column(db.Integer, db.ForeignKey("examination_rubrics.id"), nullable=False)
+    marks_awarded = db.Column(db.Float, nullable=False)
+
+    evaluation = db.relationship("Evaluation", back_populates="criterion_scores")
+    rubric = db.relationship("ExaminationRubric")
