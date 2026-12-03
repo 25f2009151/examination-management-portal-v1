@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Login - EMP{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">Login</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('auth.login') }}">
+                    <div class="mb-3">
+                        <label class="form-label">Username or Email</label>
+                        <input type="text" name="identifier" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input type="password" name="password" class="form-control" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Login</button>
+                </form>
+                <hr>
+                <div class="d-flex justify-content-between small">
+                    <a href="{{ url_for('auth.register_student') }}">Register as Student</a>
+                    <a href="{{ url_for('auth.register_examiner') }}">Register as Examiner</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

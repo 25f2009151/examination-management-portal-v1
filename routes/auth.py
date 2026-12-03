@@ -1,4 +1,5 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required, login_user, logout_user
 
 from extensions import db
 from models import ExaminerProfile, User
@@ -21,7 +22,38 @@ def _check_registration_form(username, email, full_name, password, confirm_passw
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
-    return render_template("index.html")
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        identifier = request.form.get("identifier", "").strip()
+        password = request.form.get("password", "")
+
+        user = User.query.filter(
+            (User.username == identifier) | (User.email == identifier.lower())
+        ).first()
+
+        if user is None or not user.check_password(password):
+            flash("Invalid username/email or password.", "danger")
+            return render_template("auth/login.html")
+
+        if not user.is_active:
+            flash("Your account has been deactivated. Contact admin.", "danger")
+            return render_template("auth/login.html")
+
+        login_user(user)
+        flash(f"Welcome back, {user.full_name}!", "success")
+        return redirect(url_for("index"))
+
+    return render_template("auth/login.html")
+
+
+@auth_bp.route("/logout")
+@login_required
+def logout():
+    logout_user()
+    flash("You have been logged out.", "info")
+    return redirect(url_for("auth.login"))
 
 
 @auth_bp.route("/register/student", methods=["GET", "POST"])
