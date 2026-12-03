@@ -2,7 +2,7 @@ import os
 from flask import Flask, render_template
 
 from config import Config
-from extensions import db
+from extensions import db, login_manager
 import models
 from models import User
 
@@ -28,6 +28,11 @@ def create_app(config_class=Config):
 
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
+    login_manager.init_app(app)
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return db.session.get(User, int(user_id))
 
     with app.app_context():
         db.create_all()
