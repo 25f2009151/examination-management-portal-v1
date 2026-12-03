@@ -88,3 +88,19 @@ class Examination(db.Model):
     assigned_examiners = db.relationship(
         "ExaminerProfile", secondary="examination_examiners", back_populates="assigned_exams"
     )
+    rubrics = db.relationship(
+        "ExaminationRubric", back_populates="examination", cascade="all, delete-orphan"
+    )
+
+
+class ExaminationRubric(db.Model):
+    __tablename__ = "examination_rubrics"
+
+    id = db.Column(db.Integer, primary_key=True)
+    examination_id = db.Column(db.Integer, db.ForeignKey("examinations.id"), nullable=False)
+    criterion_name = db.Column(db.String(120), nullable=False)
+    max_marks = db.Column(db.Float, nullable=False)
+    weightage = db.Column(db.Float, nullable=False)  # percentage weightage
+    description = db.Column(db.Text)
+
+    examination = db.relationship("Examination", back_populates="rubrics")
