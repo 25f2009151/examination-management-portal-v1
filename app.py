@@ -3,6 +3,23 @@ from flask import Flask, render_template
 
 from config import Config
 from extensions import db
+import models
+from models import User
+
+
+def seed_admin():
+    # create default admin only if none exists
+    existing_admin = User.query.filter_by(role="admin").first()
+    if existing_admin is None:
+        admin = User(
+            username="admin",
+            email="admin@emp.local",
+            full_name="Portal Admin",
+            role="admin",
+        )
+        admin.set_password("admin123")
+        db.session.add(admin)
+        db.session.commit()
 
 
 def create_app(config_class=Config):
@@ -11,6 +28,10 @@ def create_app(config_class=Config):
 
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
+
+    with app.app_context():
+        db.create_all()
+        seed_admin()
 
     @app.route("/")
     def index():
