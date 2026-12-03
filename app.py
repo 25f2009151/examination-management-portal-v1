@@ -38,6 +38,9 @@ def create_app(config_class=Config):
         db.create_all()
         seed_admin()
 
+    from routes.auth import auth_bp
+    app.register_blueprint(auth_bp)
+
     @app.route("/")
     def index():
         return render_template("index.html")
