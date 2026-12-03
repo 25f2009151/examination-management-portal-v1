@@ -10,4 +10,4 @@ An Examination Management Portal web application built for **Modern Application 
 
 ## Issues & fixes
 
-<!-- Add one issue and its fix here per milestone commit -->
+- **M0:** Initialized repo had an empty `README.md` on `origin/main` from GitHub setup; overwrote it with the project overview and `.gitignore` rules so `venv/`, `__pycache__/`, `*.db`, and `instance/` are excluded cleanly.
