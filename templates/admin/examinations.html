@@ -24,6 +24,24 @@
                     <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.edit_examination', exam_id=exam.id) }}">Edit</a>
                     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.rubrics', exam_id=exam.id) }}">Rubric</a>
                     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_timeline', exam_id=exam.id) }}">Timeline</a>
+                    {% if exam.status in ['Draft', 'Closed'] %}
+                    <form method="post" action="{{ url_for('admin.change_exam_window', exam_id=exam.id, action='open_slots') }}" class="d-inline">
+                        <button class="btn btn-sm btn-outline-success" type="submit">Open slots</button>
+                    </form>
+                    {% elif exam.status == 'Slot Creation' %}
+                    <form method="post" action="{{ url_for('admin.change_exam_window', exam_id=exam.id, action='close_slots') }}" class="d-inline">
+                        <button class="btn btn-sm btn-outline-warning" type="submit">Close slots</button>
+                    </form>
+                    {% endif %}
+                    {% if exam.status in ['Slot Creation', 'Closed'] %}
+                    <form method="post" action="{{ url_for('admin.change_exam_window', exam_id=exam.id, action='open_booking') }}" class="d-inline">
+                        <button class="btn btn-sm btn-outline-success" type="submit">Open booking</button>
+                    </form>
+                    {% elif exam.status == 'Booking Open' %}
+                    <form method="post" action="{{ url_for('admin.change_exam_window', exam_id=exam.id, action='close_booking') }}" class="d-inline">
+                        <button class="btn btn-sm btn-outline-warning" type="submit">Close booking</button>
+                    </form>
+                    {% endif %}
                     <form method="post" action="{{ url_for('admin.delete_examination', exam_id=exam.id) }}" class="d-inline" onsubmit="return confirm('Remove this examination?');">
                         <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
                     </form>

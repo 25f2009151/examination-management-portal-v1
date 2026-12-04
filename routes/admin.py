@@ -323,6 +323,31 @@ def edit_timeline(exam_id):
     return render_template("admin/timeline_form.html", exam=exam, statuses=EXAM_STATUSES, fields=fields)
 
 
+@admin_bp.route("/examinations/<int:exam_id>/window/<action>", methods=["POST"])
+@role_required("admin")
+def change_exam_window(exam_id, action):
+    exam = _get_examination(exam_id)
+    now = datetime.now()
+    if action == "open_slots" and exam.status in ("Draft", "Closed"):
+        if not exam.slot_creation_start or not exam.slot_creation_end or not (exam.slot_creation_start <= now < exam.slot_creation_end):
+            flash("Slot creation can open only during its configured window.", "danger")
+        else:
+            exam.status = "Slot Creation"
+    elif action == "close_slots" and exam.status == "Slot Creation":
+        exam.status = "Closed"
+    elif action == "open_booking" and exam.status in ("Slot Creation", "Closed"):
+        if not exam.slot_booking_start or not exam.slot_booking_end or not (exam.slot_booking_start <= now < exam.slot_booking_end):
+            flash("Booking can open only during its configured window.", "danger")
+        else:
+            exam.status = "Booking Open"
+    elif action == "close_booking" and exam.status == "Booking Open":
+        exam.status = "Closed"
+    else:
+        abort(400)
+    db.session.commit()
+    return redirect(url_for("admin.examinations"))
+
+
 @admin_bp.route("/examiners")
 @role_required("admin")
 def examiners():
