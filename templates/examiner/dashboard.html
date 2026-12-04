@@ -5,11 +5,14 @@
 {% block content %}
 <h1>Examiner Dashboard</h1>
 <p class="text-muted">Welcome, {{ current_user.full_name }}.</p>
-<p><a class="btn btn-outline-primary" href="{{ url_for('examiner.profile') }}">View profile</a></p>
+<p>
+    <a class="btn btn-outline-primary" href="{{ url_for('examiner.profile') }}">View profile</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('examiner.slots') }}">My slots</a>
+</p>
 {% if examinations %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>Course</th><th>Examination</th><th>Type</th><th>Duration</th><th>Status</th><th>Slot creation window</th></tr></thead>
+        <thead><tr><th>Course</th><th>Examination</th><th>Type</th><th>Duration</th><th>Status</th><th>Slot creation window</th><th>Actions</th></tr></thead>
         <tbody>
             {% for exam in examinations %}
             <tr>
@@ -22,6 +25,11 @@
                     {% if exam.slot_creation_start and exam.slot_creation_end %}
                     {{ exam.slot_creation_start.strftime('%d %b %Y %H:%M') }} to {{ exam.slot_creation_end.strftime('%d %b %Y %H:%M') }}
                     {% else %}Not scheduled{% endif %}
+                </td>
+                <td>
+                    {% if exam.status == 'Slot Creation' %}
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('examiner.create_slot', exam_id=exam.id) }}">Create slot</a>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Create Slot - EMP{% endblock %}
+
+{% block content %}
+<h1>Create slot for {{ exam.name }}</h1>
+<form method="post" class="card card-body shadow-sm">
+    <div class="mb-3">
+        <label for="date" class="form-label">Date</label>
+        <input id="date" name="date" type="date" class="form-control" required value="{{ request.form.get('date', '') }}">
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="start_time" class="form-label">Start time</label>
+            <input id="start_time" name="start_time" type="time" class="form-control" required value="{{ request.form.get('start_time', '') }}">
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="end_time" class="form-label">End time</label>
+            <input id="end_time" name="end_time" type="time" class="form-control" required value="{{ request.form.get('end_time', '') }}">
+        </div>
+    </div>
+    <div class="mb-3">
+        <label for="max_capacity" class="form-label">Maximum students</label>
+        <input id="max_capacity" name="max_capacity" type="number" min="1" class="form-control" required value="{{ request.form.get('max_capacity', '') }}">
+    </div>
+    <div>
+        <button class="btn btn-primary" type="submit">Create slot</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('examiner.dashboard') }}">Cancel</a>
+    </div>
+</form>
+{% endblock %}
