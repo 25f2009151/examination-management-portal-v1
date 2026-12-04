@@ -5,7 +5,7 @@ from sqlalchemy import func
 
 from decorators import role_required
 from extensions import db
-from models import Booking, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, User
+from models import Booking, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, ExaminerProfile, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
@@ -278,3 +278,70 @@ def delete_rubric(exam_id, rubric_id):
         db.session.commit()
         flash("Rubric criterion removed.", "success")
     return redirect(url_for("admin.rubrics", exam_id=exam_id))
+
+
+@admin_bp.route("/examiners")
+@role_required("admin")
+def examiners():
+    profiles = ExaminerProfile.query.join(User).order_by(User.full_name).all()
+    return render_template("admin/examiners.html", examiners=profiles)
+
+
+@admin_bp.route("/examiners/new", methods=["GET", "POST"])
+@role_required("admin")
+def create_examiner():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        full_name = request.form.get("full_name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        department = request.form.get("department", "").strip()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if not all((username, email, full_name, password)):
+            flash("Fill in all required fields.", "danger")
+        elif any((len(username) > 80, len(email) > 120, len(full_name) > 120)):
+            flash("One or more fields are too long.", "danger")
+        elif password != confirm_password:
+            flash("Passwords do not match.", "danger")
+        elif User.query.filter((User.username == username) | (User.email == email)).first():
+            flash("Username or email is already registered.", "danger")
+        else:
+            examiner = User(
+                username=username, email=email, full_name=full_name,
+                role="examiner", phone=phone or None, department=department or None,
+            )
+            examiner.set_password(password)
+            examiner.examiner_profile = ExaminerProfile(
+                name=full_name, contact_details=phone or email,
+                department=department or None, status="approved",
+            )
+            db.session.add(examiner)
+            db.session.commit()
+            flash("Examiner added and approved.", "success")
+            return redirect(url_for("admin.examiners"))
+    return render_template("admin/examiner_form.html")
+
+
+@admin_bp.route("/examiners/<int:examiner_id>/approve", methods=["POST"])
+@role_required("admin")
+def approve_examiner(examiner_id):
+    profile = db.session.get(ExaminerProfile, examiner_id)
+    if profile is None:
+        abort(404)
+    profile.status = "approved"
+    db.session.commit()
+    flash("Examiner approved.", "success")
+    return redirect(url_for("admin.examiners"))
+
+
+@admin_bp.route("/examiners/<int:examiner_id>/deactivate", methods=["POST"])
+@role_required("admin")
+def deactivate_examiner(examiner_id):
+    profile = db.session.get(ExaminerProfile, examiner_id)
+    if profile is None:
+        abort(404)
+    profile.status = "deactivated"
+    db.session.commit()
+    flash("Examiner deactivated.", "success")
+    return redirect(url_for("admin.examiners"))
