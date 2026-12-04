@@ -1,24 +1,34 @@
 {% extends "base.html" %}
 
-{% block title %}Add Course - EMP{% endblock %}
+{% block title %}{{ 'Edit' if course else 'Add' }} Course - EMP{% endblock %}
 
 {% block content %}
-<h1>Add course</h1>
+<h1>{{ 'Edit' if course else 'Add' }} course</h1>
 <form method="post" class="card card-body shadow-sm">
     <div class="mb-3">
         <label for="code" class="form-label">Course code</label>
-        <input id="code" name="code" class="form-control" maxlength="30" required value="{{ request.form.get('code', '') }}">
+        <input id="code" name="code" class="form-control" maxlength="30" required value="{{ request.form.get('code', course.code if course else '') }}">
     </div>
     <div class="mb-3">
         <label for="name" class="form-label">Course name</label>
-        <input id="name" name="name" class="form-control" maxlength="150" required value="{{ request.form.get('name', '') }}">
+        <input id="name" name="name" class="form-control" maxlength="150" required value="{{ request.form.get('name', course.name if course else '') }}">
     </div>
     <div class="mb-3">
         <label for="description" class="form-label">Description</label>
-        <textarea id="description" name="description" class="form-control" rows="3">{{ request.form.get('description', '') }}</textarea>
+        <textarea id="description" name="description" class="form-control" rows="3">{{ request.form.get('description', course.description or '' if course else '') }}</textarea>
     </div>
+    {% if course %}
+    <div class="mb-3">
+        <label for="status" class="form-label">Status</label>
+        <select id="status" name="status" class="form-select">
+            {% for option in ['Active', 'Inactive'] %}
+            <option value="{{ option }}" {% if request.form.get('status', course.status) == option %}selected{% endif %}>{{ option }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
     <div>
-        <button class="btn btn-primary" type="submit">Create course</button>
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if course else 'Create course' }}</button>
         <a class="btn btn-outline-secondary" href="{{ url_for('admin.courses') }}">Cancel</a>
     </div>
 </form>
