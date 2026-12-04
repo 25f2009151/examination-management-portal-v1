@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Add Course - EMP{% endblock %}
+
+{% block content %}
+<h1>Add course</h1>
+<form method="post" class="card card-body shadow-sm">
+    <div class="mb-3">
+        <label for="code" class="form-label">Course code</label>
+        <input id="code" name="code" class="form-control" maxlength="30" required value="{{ request.form.get('code', '') }}">
+    </div>
+    <div class="mb-3">
+        <label for="name" class="form-label">Course name</label>
+        <input id="name" name="name" class="form-control" maxlength="150" required value="{{ request.form.get('name', '') }}">
+    </div>
+    <div class="mb-3">
+        <label for="description" class="form-label">Description</label>
+        <textarea id="description" name="description" class="form-control" rows="3">{{ request.form.get('description', '') }}</textarea>
+    </div>
+    <div>
+        <button class="btn btn-primary" type="submit">Create course</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.courses') }}">Cancel</a>
+    </div>
+</form>
+{% endblock %}
