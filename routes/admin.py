@@ -1,9 +1,11 @@
+from math import isfinite
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import func
 
 from decorators import role_required
 from extensions import db
-from models import Booking, Course, Examination, ExaminationSlot, User
+from models import Booking, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
@@ -175,3 +177,104 @@ def delete_examination(exam_id):
         db.session.commit()
         flash("Examination removed.", "success")
     return redirect(url_for("admin.examinations"))
+
+
+def _get_examination(exam_id):
+    exam = db.session.get(Examination, exam_id)
+    if exam is None:
+        abort(404)
+    return exam
+
+
+def _rubric_error(exam, rubric, name, marks, weightage):
+    if not name or len(name) > 120:
+        return "Enter a criterion name within 120 characters."
+    if marks is None or weightage is None or not isfinite(marks) or not isfinite(weightage):
+        return "Enter valid marks and weightage."
+    if marks <= 0 or weightage <= 0:
+        return "Marks and weightage must be greater than zero."
+    others = [item for item in exam.rubrics if item.id != (rubric.id if rubric else None)]
+    if any(item.criterion_name.casefold() == name.casefold() for item in others):
+        return "That criterion already exists for this examination."
+    if sum(item.max_marks for item in others) + marks > exam.max_marks + 1e-9:
+        return "Total rubric marks cannot exceed the examination maximum."
+    if sum(item.weightage for item in others) + weightage > 100 + 1e-9:
+        return "Total rubric weightage cannot exceed 100%."
+    return None
+
+
+@admin_bp.route("/examinations/<int:exam_id>/rubrics")
+@role_required("admin")
+def rubrics(exam_id):
+    exam = _get_examination(exam_id)
+    total_marks = sum(item.max_marks for item in exam.rubrics)
+    total_weightage = sum(item.weightage for item in exam.rubrics)
+    return render_template(
+        "admin/rubrics.html", exam=exam,
+        total_marks=total_marks, total_weightage=total_weightage,
+    )
+
+
+@admin_bp.route("/examinations/<int:exam_id>/rubrics/new", methods=["GET", "POST"])
+@role_required("admin")
+def create_rubric(exam_id):
+    exam = _get_examination(exam_id)
+    if request.method == "POST":
+        name = request.form.get("criterion_name", "").strip()
+        marks = request.form.get("max_marks", type=float)
+        weightage = request.form.get("weightage", type=float)
+        error = _rubric_error(exam, None, name, marks, weightage)
+        if error:
+            flash(error, "danger")
+        else:
+            db.session.add(ExaminationRubric(
+                examination=exam, criterion_name=name, max_marks=marks,
+                weightage=weightage, description=request.form.get("description", "").strip(),
+            ))
+            db.session.commit()
+            flash("Rubric criterion added.", "success")
+            return redirect(url_for("admin.rubrics", exam_id=exam_id))
+    return render_template("admin/rubric_form.html", exam=exam, rubric=None)
+
+
+@admin_bp.route("/examinations/<int:exam_id>/rubrics/<int:rubric_id>/edit", methods=["GET", "POST"])
+@role_required("admin")
+def edit_rubric(exam_id, rubric_id):
+    exam = _get_examination(exam_id)
+    rubric = db.session.get(ExaminationRubric, rubric_id)
+    if rubric is None or rubric.examination_id != exam_id:
+        abort(404)
+    if request.method == "POST":
+        name = request.form.get("criterion_name", "").strip()
+        marks = request.form.get("max_marks", type=float)
+        weightage = request.form.get("weightage", type=float)
+        error = _rubric_error(exam, rubric, name, marks, weightage)
+        if error:
+            flash(error, "danger")
+        elif EvaluationScore.query.filter_by(rubric_id=rubric_id).first():
+            flash("A criterion with submitted scores cannot be changed.", "danger")
+        else:
+            rubric.criterion_name = name
+            rubric.max_marks = marks
+            rubric.weightage = weightage
+            rubric.description = request.form.get("description", "").strip()
+            db.session.commit()
+            flash("Rubric criterion updated.", "success")
+            return redirect(url_for("admin.rubrics", exam_id=exam_id))
+    return render_template("admin/rubric_form.html", exam=exam, rubric=rubric)
+
+
+@admin_bp.route("/examinations/<int:exam_id>/rubrics/<int:rubric_id>/delete", methods=["POST"])
+@role_required("admin")
+def delete_rubric(exam_id, rubric_id):
+    _get_examination(exam_id)
+    rubric = db.session.get(ExaminationRubric, rubric_id)
+    if rubric is None or rubric.examination_id != exam_id:
+        abort(404)
+    if EvaluationScore.query.filter_by(rubric_id=rubric_id).first():
+        flash("A criterion with submitted scores cannot be removed.", "danger")
+    else:
+        db.session.delete(rubric)
+        db.session.commit()
+        flash("Rubric criterion removed.", "success")
+    return redirect(url_for("admin.rubrics", exam_id=exam_id))

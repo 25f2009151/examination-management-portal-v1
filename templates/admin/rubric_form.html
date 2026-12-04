@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit' if rubric else 'Add' }} Criterion - EMP{% endblock %}
+
+{% block content %}
+<h1>{{ 'Edit' if rubric else 'Add' }} criterion for {{ exam.name }}</h1>
+<form method="post" class="card card-body shadow-sm">
+    <div class="mb-3">
+        <label for="criterion_name" class="form-label">Criterion name</label>
+        <input id="criterion_name" name="criterion_name" class="form-control" maxlength="120" required value="{{ request.form.get('criterion_name', rubric.criterion_name if rubric else '') }}">
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="max_marks" class="form-label">Maximum marks</label>
+            <input id="max_marks" name="max_marks" type="number" min="0.01" step="0.01" class="form-control" required value="{{ request.form.get('max_marks', rubric.max_marks if rubric else '') }}">
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="weightage" class="form-label">Weightage (%)</label>
+            <input id="weightage" name="weightage" type="number" min="0.01" max="100" step="0.01" class="form-control" required value="{{ request.form.get('weightage', rubric.weightage if rubric else '') }}">
+        </div>
+    </div>
+    <div class="mb-3">
+        <label for="description" class="form-label">Description</label>
+        <textarea id="description" name="description" class="form-control" rows="3">{{ request.form.get('description', rubric.description or '' if rubric else '') }}</textarea>
+    </div>
+    <div>
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if rubric else 'Add criterion' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.rubrics', exam_id=exam.id) }}">Cancel</a>
+    </div>
+</form>
+{% endblock %}

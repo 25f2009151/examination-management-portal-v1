@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Rubric - {{ exam.name }} - EMP{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Rubric: {{ exam.name }}</h1>
+    <a class="btn btn-primary" href="{{ url_for('admin.create_rubric', exam_id=exam.id) }}">Add criterion</a>
+</div>
+<p class="text-muted">{{ exam.course.code }} · {{ total_marks|round(2) }} / {{ exam.max_marks }} marks · {{ total_weightage|round(2) }} / 100% weightage</p>
+{% if total_marks != exam.max_marks or (total_weightage - 100)|abs > 0.000001 %}
+<div class="alert alert-warning">The rubric totals are incomplete. Add or adjust criteria to reach the examination maximum and 100% weightage.</div>
+{% endif %}
+{% if exam.rubrics %}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Criterion</th><th>Max marks</th><th>Weightage</th><th>Description</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for rubric in exam.rubrics %}
+            <tr>
+                <td>{{ rubric.criterion_name }}</td>
+                <td>{{ rubric.max_marks }}</td>
+                <td>{{ rubric.weightage }}%</td>
+                <td>{{ rubric.description or '-' }}</td>
+                <td>
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.edit_rubric', exam_id=exam.id, rubric_id=rubric.id) }}">Edit</a>
+                    <form method="post" action="{{ url_for('admin.delete_rubric', exam_id=exam.id, rubric_id=rubric.id) }}" class="d-inline" onsubmit="return confirm('Remove this criterion?');">
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted">No rubric criteria have been added yet.</p>
+{% endif %}
+<a href="{{ url_for('admin.examinations') }}">Back to examinations</a>
+{% endblock %}
