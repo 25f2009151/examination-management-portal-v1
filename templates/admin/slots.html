@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Slots - EMP{% endblock %}
+
+{% block content %}
+<h1>Examination slots</h1>
+{% if slots %}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>ID</th><th>Course</th><th>Examination</th><th>Examiner</th><th>Date</th><th>Time</th><th>Seats</th><th>Status</th></tr></thead>
+        <tbody>
+            {% for slot in slots %}
+            <tr>
+                <td>{{ slot.id }}</td>
+                <td>{{ slot.examination.course.code }}</td>
+                <td>{{ slot.examination.name }}</td>
+                <td>{{ slot.examiner.user.full_name }}</td>
+                <td>{{ slot.date.strftime('%d %b %Y') }}</td>
+                <td>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</td>
+                <td>{{ slot.available_seats }} / {{ slot.max_capacity }}</td>
+                <td>{{ slot.status }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted">No slots have been created yet.</p>
+{% endif %}
+{% endblock %}

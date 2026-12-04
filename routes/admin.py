@@ -348,6 +348,27 @@ def change_exam_window(exam_id, action):
     return redirect(url_for("admin.examinations"))
 
 
+@admin_bp.route("/students")
+@role_required("admin")
+def students():
+    records = User.query.filter_by(role="student").order_by(User.full_name).all()
+    return render_template("admin/students.html", students=records)
+
+
+@admin_bp.route("/slots")
+@role_required("admin")
+def slots():
+    records = ExaminationSlot.query.order_by(ExaminationSlot.date, ExaminationSlot.start_time).all()
+    return render_template("admin/slots.html", slots=records)
+
+
+@admin_bp.route("/bookings")
+@role_required("admin")
+def bookings():
+    records = Booking.query.order_by(Booking.booking_date.desc()).all()
+    return render_template("admin/bookings.html", bookings=records)
+
+
 @admin_bp.route("/examiners")
 @role_required("admin")
 def examiners():

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Students - EMP{% endblock %}
+
+{% block content %}
+<h1>Students</h1>
+{% if students %}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>ID</th><th>Name</th><th>Username</th><th>Email</th><th>Roll number</th><th>Department</th></tr></thead>
+        <tbody>
+            {% for student in students %}
+            <tr>
+                <td>{{ student.id }}</td>
+                <td>{{ student.full_name }}</td>
+                <td>{{ student.username }}</td>
+                <td>{{ student.email }}</td>
+                <td>{{ student.roll_number or '-' }}</td>
+                <td>{{ student.department or '-' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted">No students have registered yet.</p>
+{% endif %}
+{% endblock %}

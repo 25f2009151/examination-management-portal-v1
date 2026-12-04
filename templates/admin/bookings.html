@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Bookings - EMP{% endblock %}
+
+{% block content %}
+<h1>Bookings</h1>
+{% if bookings %}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>ID</th><th>Student</th><th>Course</th><th>Examination</th><th>Slot</th><th>Booked on</th><th>Status</th></tr></thead>
+        <tbody>
+            {% for booking in bookings %}
+            <tr>
+                <td>{{ booking.id }}</td>
+                <td>{{ booking.student.full_name }} ({{ booking.student.id }})</td>
+                <td>{{ booking.slot.examination.course.code }}</td>
+                <td>{{ booking.slot.examination.name }}</td>
+                <td>{{ booking.slot.date.strftime('%d %b %Y') }} {{ booking.slot.start_time.strftime('%H:%M') }}</td>
+                <td>{{ booking.booking_date.strftime('%d %b %Y %H:%M') }}</td>
+                <td>{{ booking.status }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted">No bookings have been made yet.</p>
+{% endif %}
+{% endblock %}

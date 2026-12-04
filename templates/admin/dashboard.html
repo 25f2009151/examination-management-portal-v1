@@ -9,6 +9,9 @@
     <a class="btn btn-primary" href="{{ url_for('admin.courses') }}">Manage courses</a>
     <a class="btn btn-outline-primary" href="{{ url_for('admin.examinations') }}">Manage examinations</a>
     <a class="btn btn-outline-primary" href="{{ url_for('admin.examiners') }}">Manage examiners</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.students') }}">View students</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.slots') }}">View slots</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.bookings') }}">View bookings</a>
 </p>
 <div class="row g-3">
     {% for label, count in counts.items() %}
