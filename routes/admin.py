@@ -1,3 +1,4 @@
+from datetime import datetime
 from math import isfinite
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -9,6 +10,7 @@ from models import Booking, Course, EvaluationScore, Examination, ExaminationRub
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
+EXAM_STATUSES = ("Draft", "Slot Creation", "Booking Open", "Closed", "Completed")
 
 
 @admin_bp.route("/dashboard")
@@ -278,6 +280,47 @@ def delete_rubric(exam_id, rubric_id):
         db.session.commit()
         flash("Rubric criterion removed.", "success")
     return redirect(url_for("admin.rubrics", exam_id=exam_id))
+
+
+@admin_bp.route("/examinations/<int:exam_id>/timeline", methods=["GET", "POST"])
+@role_required("admin")
+def edit_timeline(exam_id):
+    exam = _get_examination(exam_id)
+    fields = (
+        "slot_creation_start", "slot_creation_end",
+        "slot_booking_start", "slot_booking_end",
+    )
+    if request.method == "POST":
+        status = request.form.get("status", "")
+        dates = {}
+        invalid_date = False
+        for field in fields:
+            value = request.form.get(field, "").strip()
+            try:
+                dates[field] = datetime.strptime(value, "%Y-%m-%dT%H:%M") if value else None
+            except ValueError:
+                invalid_date = True
+        if status not in EXAM_STATUSES:
+            flash("Choose a valid examination status.", "danger")
+        elif invalid_date:
+            flash("Enter valid dates and times.", "danger")
+        elif status != "Draft" and any(value is None for value in dates.values()):
+            flash("Set all four window dates before advancing beyond Draft.", "danger")
+        elif any(dates.values()) and not all(dates.values()):
+            flash("Set all four window dates or leave them all blank.", "danger")
+        elif all(dates.values()) and not (
+            dates["slot_creation_start"] < dates["slot_creation_end"]
+            <= dates["slot_booking_start"] < dates["slot_booking_end"]
+        ):
+            flash("Set the slot creation window before the booking window, with each start before its end.", "danger")
+        else:
+            for field, value in dates.items():
+                setattr(exam, field, value)
+            exam.status = status
+            db.session.commit()
+            flash("Examination timeline and status updated.", "success")
+            return redirect(url_for("admin.examinations"))
+    return render_template("admin/timeline_form.html", exam=exam, statuses=EXAM_STATUSES, fields=fields)
 
 
 @admin_bp.route("/examiners")

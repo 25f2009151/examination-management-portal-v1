@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Timeline - {{ exam.name }} - EMP{% endblock %}
+
+{% block content %}
+<h1>Timeline: {{ exam.name }}</h1>
+<form method="post" class="card card-body shadow-sm">
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="slot_creation_start" class="form-label">Slot creation starts</label>
+            <input id="slot_creation_start" name="slot_creation_start" type="datetime-local" class="form-control" value="{{ request.form.get('slot_creation_start', exam.slot_creation_start.strftime('%Y-%m-%dT%H:%M') if exam.slot_creation_start else '') }}">
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="slot_creation_end" class="form-label">Slot creation ends</label>
+            <input id="slot_creation_end" name="slot_creation_end" type="datetime-local" class="form-control" value="{{ request.form.get('slot_creation_end', exam.slot_creation_end.strftime('%Y-%m-%dT%H:%M') if exam.slot_creation_end else '') }}">
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="slot_booking_start" class="form-label">Booking starts</label>
+            <input id="slot_booking_start" name="slot_booking_start" type="datetime-local" class="form-control" value="{{ request.form.get('slot_booking_start', exam.slot_booking_start.strftime('%Y-%m-%dT%H:%M') if exam.slot_booking_start else '') }}">
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="slot_booking_end" class="form-label">Booking ends</label>
+            <input id="slot_booking_end" name="slot_booking_end" type="datetime-local" class="form-control" value="{{ request.form.get('slot_booking_end', exam.slot_booking_end.strftime('%Y-%m-%dT%H:%M') if exam.slot_booking_end else '') }}">
+        </div>
+    </div>
+    <div class="mb-3">
+        <label for="status" class="form-label">Status</label>
+        <select id="status" name="status" class="form-select" required>
+            {% for status in statuses %}
+            <option value="{{ status }}" {% if request.form.get('status', exam.status) == status %}selected{% endif %}>{{ status }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <button class="btn btn-primary" type="submit">Save timeline</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.examinations') }}">Cancel</a>
+    </div>
+</form>
+{% endblock %}
