@@ -2,7 +2,7 @@ from datetime import datetime
 from math import isfinite
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from decorators import role_required
 from extensions import db
@@ -367,6 +367,30 @@ def slots():
 def bookings():
     records = Booking.query.order_by(Booking.booking_date.desc()).all()
     return render_template("admin/bookings.html", bookings=records)
+
+
+@admin_bp.route("/search")
+@role_required("admin")
+def search():
+    term = request.args.get("q", "").strip()[:100]
+    results = {"students": [], "examiners": [], "examinations": [], "bookings": []}
+    if term:
+        match_id = int(term) if term.isdecimal() else None
+        name_match = f"%{term}%"
+        results["students"] = User.query.filter(
+            User.role == "student",
+            or_(User.full_name.ilike(name_match), User.id == match_id),
+        ).order_by(User.full_name).all()
+        results["examiners"] = ExaminerProfile.query.join(User).filter(
+            or_(User.full_name.ilike(name_match), User.id == match_id, ExaminerProfile.id == match_id),
+        ).order_by(User.full_name).all()
+        results["examinations"] = Examination.query.filter(
+            or_(Examination.name.ilike(name_match), Examination.id == match_id),
+        ).order_by(Examination.name).all()
+        results["bookings"] = Booking.query.join(Booking.student).join(Booking.slot).join(ExaminationSlot.examination).filter(
+            or_(Booking.id == match_id, User.full_name.ilike(name_match), Examination.name.ilike(name_match)),
+        ).order_by(Booking.booking_date.desc()).all()
+    return render_template("admin/search.html", term=term, results=results)
 
 
 @admin_bp.route("/examiners")

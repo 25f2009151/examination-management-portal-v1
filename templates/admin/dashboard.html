@@ -12,6 +12,7 @@
     <a class="btn btn-outline-primary" href="{{ url_for('admin.students') }}">View students</a>
     <a class="btn btn-outline-primary" href="{{ url_for('admin.slots') }}">View slots</a>
     <a class="btn btn-outline-primary" href="{{ url_for('admin.bookings') }}">View bookings</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.search') }}">Search records</a>
 </p>
 <div class="row g-3">
     {% for label, count in counts.items() %}

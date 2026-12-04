@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Search - EMP{% endblock %}
+
+{% block content %}
+<h1>Search records</h1>
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-8">
+        <label for="q" class="visually-hidden">Name or ID</label>
+        <input id="q" name="q" class="form-control" maxlength="100" placeholder="Enter a name or ID" value="{{ term }}" required>
+    </div>
+    <div class="col-md-4"><button class="btn btn-primary" type="submit">Search</button></div>
+</form>
+{% if term %}
+<h2 class="h4">Students</h2>
+{% if results.students %}
+<ul>{% for student in results.students %}<li>{{ student.full_name }} (ID {{ student.id }}, {{ student.email }})</li>{% endfor %}</ul>
+{% else %}<p class="text-muted">No students found.</p>{% endif %}
+
+<h2 class="h4">Examiners</h2>
+{% if results.examiners %}
+<ul>{% for examiner in results.examiners %}<li>{{ examiner.user.full_name }} (ID {{ examiner.user.id }}, {{ examiner.status }})</li>{% endfor %}</ul>
+{% else %}<p class="text-muted">No examiners found.</p>{% endif %}
+
+<h2 class="h4">Examinations</h2>
+{% if results.examinations %}
+<ul>{% for exam in results.examinations %}<li>{{ exam.name }} (ID {{ exam.id }}, {{ exam.course.code }})</li>{% endfor %}</ul>
+{% else %}<p class="text-muted">No examinations found.</p>{% endif %}
+
+<h2 class="h4">Bookings</h2>
+{% if results.bookings %}
+<ul>{% for booking in results.bookings %}<li>Booking {{ booking.id }}: {{ booking.student.full_name }} — {{ booking.slot.examination.name }} ({{ booking.status }})</li>{% endfor %}</ul>
+{% else %}<p class="text-muted">No bookings found.</p>{% endif %}
+{% endif %}
+{% endblock %}
