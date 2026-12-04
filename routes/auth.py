@@ -52,7 +52,7 @@ def login():
 
         login_user(user)
         flash(f"Welcome back, {user.full_name}!", "success")
-        return redirect(url_for("index"))
+        return redirect(url_for(f"{user.role}.dashboard"))
 
     return render_template("auth/login.html")
 

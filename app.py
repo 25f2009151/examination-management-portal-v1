@@ -1,5 +1,6 @@
 import os
-from flask import Flask, render_template
+from flask import Flask, redirect, render_template, url_for
+from flask_login import current_user
 
 from config import Config
 from extensions import db, login_manager
@@ -40,11 +41,17 @@ def create_app(config_class=Config):
 
     from routes.auth import auth_bp
     from routes.admin import admin_bp
+    from routes.examiner import examiner_bp
+    from routes.student import student_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(examiner_bp)
+    app.register_blueprint(student_bp)
 
     @app.route("/")
     def index():
+        if current_user.is_authenticated:
+            return redirect(url_for(f"{current_user.role}.dashboard"))
         return render_template("index.html")
 
     return app
