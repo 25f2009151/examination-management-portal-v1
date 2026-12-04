@@ -10,7 +10,11 @@ examiner_bp = Blueprint("examiner", __name__, url_prefix="/examiner")
 @examiner_bp.route("/dashboard")
 @role_required("examiner")
 def dashboard():
-    return render_template("examiner/dashboard.html")
+    exams = sorted(
+        current_user.examiner_profile.assigned_exams,
+        key=lambda exam: (exam.course.code, exam.name),
+    )
+    return render_template("examiner/dashboard.html", examinations=exams)
 
 
 @examiner_bp.route("/profile", methods=["GET", "POST"])

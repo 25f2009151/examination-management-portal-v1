@@ -37,6 +37,17 @@
             <input id="max_marks" name="max_marks" type="number" min="1" class="form-control" required value="{{ request.form.get('max_marks', exam.max_marks if exam else '') }}">
         </div>
     </div>
+    {% if exam %}
+    <div class="mb-3">
+        <label for="examiner_ids" class="form-label">Assigned examiners</label>
+        <select id="examiner_ids" name="examiner_ids" class="form-select" multiple size="5">
+            {% for examiner in approved_examiners %}
+            <option value="{{ examiner.id }}" {% if examiner.id|string in (request.form.getlist('examiner_ids') if request.method == 'POST' else exam.assigned_examiners|map(attribute='id')|map('string')|list) %}selected{% endif %}>{{ examiner.user.full_name }}</option>
+            {% endfor %}
+        </select>
+        <div class="form-text">Hold Ctrl to select more than one examiner.</div>
+    </div>
+    {% endif %}
     <div>
         <button class="btn btn-primary" type="submit">{{ 'Save changes' if exam else 'Create examination' }}</button>
         <a class="btn btn-outline-secondary" href="{{ url_for('admin.examinations') }}">Cancel</a>

@@ -139,6 +139,7 @@ def edit_examination(exam_id):
     if exam is None:
         abort(404)
     courses = Course.query.order_by(Course.code).all()
+    approved_examiners = ExaminerProfile.query.filter_by(status="approved").join(User).order_by(User.full_name).all()
     if request.method == "POST":
         course_id = request.form.get("course_id", type=int)
         course = db.session.get(Course, course_id) if course_id else None
@@ -146,6 +147,10 @@ def edit_examination(exam_id):
         exam_type = request.form.get("exam_type", "")
         duration = request.form.get("duration", type=int)
         max_marks = request.form.get("max_marks", type=int)
+        examiner_ids = request.form.getlist("examiner_ids")
+        selected_examiners = ExaminerProfile.query.filter(
+            ExaminerProfile.id.in_(examiner_ids), ExaminerProfile.status == "approved"
+        ).all() if examiner_ids else []
         if course is None or (course.status != "Active" and course.id != exam.course_id):
             flash("Choose an active course.", "danger")
         elif not name or len(name) > 150 or exam_type not in EXAM_TYPES:
@@ -154,16 +159,22 @@ def edit_examination(exam_id):
             flash("Duration and maximum marks must be positive whole numbers.", "danger")
         elif sum(rubric.max_marks for rubric in exam.rubrics) > max_marks:
             flash("Maximum marks cannot be less than the total rubric marks.", "danger")
+        elif len(selected_examiners) != len(set(examiner_ids)):
+            flash("Choose only approved examiners.", "danger")
         else:
             exam.course = course
             exam.name = name
             exam.exam_type = exam_type
             exam.duration = duration
             exam.max_marks = max_marks
+            exam.assigned_examiners = selected_examiners
             db.session.commit()
             flash("Examination updated.", "success")
             return redirect(url_for("admin.examinations"))
-    return render_template("admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES, exam=exam)
+    return render_template(
+        "admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES,
+        exam=exam, approved_examiners=approved_examiners,
+    )
 
 
 @admin_bp.route("/examinations/<int:exam_id>/delete", methods=["POST"])
