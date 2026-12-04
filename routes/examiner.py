@@ -49,7 +49,65 @@ def slots():
     records = ExaminationSlot.query.filter_by(examiner_id=current_user.examiner_profile.id).order_by(
         ExaminationSlot.date, ExaminationSlot.start_time
     ).all()
-    return render_template("examiner/slots.html", slots=records)
+    now = datetime.now()
+    editable_ids = {
+        slot.id for slot in records
+        if slot.examination.slot_booking_start and now < slot.examination.slot_booking_start
+        and slot.examination.status not in ("Booking Open", "Completed")
+        and not slot.bookings and slot.status == "Available"
+    }
+    return render_template("examiner/slots.html", slots=records, editable_ids=editable_ids)
+
+
+def _slot_values(exam, profile, exclude_id=None):
+    try:
+        slot_date = datetime.strptime(request.form.get("date", ""), "%Y-%m-%d").date()
+        start_time = datetime.strptime(request.form.get("start_time", ""), "%H:%M").time()
+        end_time = datetime.strptime(request.form.get("end_time", ""), "%H:%M").time()
+        capacity = int(request.form.get("max_capacity", ""))
+    except ValueError:
+        return None, "Enter a valid date, time, and capacity."
+    starts_at = datetime.combine(slot_date, start_time)
+    ends_at = datetime.combine(slot_date, end_time)
+    if starts_at <= datetime.now() or ends_at <= starts_at:
+        return None, "Choose a future slot with an end time after its start time."
+    if ends_at - starts_at < timedelta(minutes=exam.duration):
+        return None, "The slot must be at least as long as the examination duration."
+    if capacity <= 0:
+        return None, "Capacity must be greater than zero."
+    overlapping = ExaminationSlot.query.filter(
+        ExaminationSlot.examiner_id == profile.id,
+        ExaminationSlot.date == slot_date,
+        ExaminationSlot.start_time < end_time,
+        ExaminationSlot.end_time > start_time,
+        ExaminationSlot.status != "Cancelled",
+    )
+    if exclude_id is not None:
+        overlapping = overlapping.filter(ExaminationSlot.id != exclude_id)
+    if overlapping.first():
+        return None, "You already have a slot during that time."
+    return {
+        "date": slot_date, "start_time": start_time, "end_time": end_time,
+        "max_capacity": capacity,
+    }, None
+
+
+def _editable_slot(slot_id):
+    slot = db.session.get(ExaminationSlot, slot_id)
+    if slot is None or slot.examiner_id != current_user.examiner_profile.id:
+        abort(403)
+    if slot.status != "Available":
+        flash("This slot is no longer available for changes.", "warning")
+        return None
+    if (slot.examination.slot_booking_start is None
+            or datetime.now() >= slot.examination.slot_booking_start
+            or slot.examination.status in ("Booking Open", "Completed")):
+        flash("This slot cannot be changed after booking starts.", "warning")
+        return None
+    if slot.bookings:
+        flash("This slot already has bookings and cannot be changed.", "warning")
+        return None
+    return slot
 
 
 @examiner_bp.route("/examinations/<int:exam_id>/slots/new", methods=["GET", "POST"])
@@ -66,37 +124,46 @@ def create_slot(exam_id):
         flash("Slot creation is closed for this examination.", "warning")
         return redirect(url_for("examiner.dashboard"))
     if request.method == "POST":
-        try:
-            slot_date = datetime.strptime(request.form.get("date", ""), "%Y-%m-%d").date()
-            start_time = datetime.strptime(request.form.get("start_time", ""), "%H:%M").time()
-            end_time = datetime.strptime(request.form.get("end_time", ""), "%H:%M").time()
-            capacity = int(request.form.get("max_capacity", ""))
-        except ValueError:
-            flash("Enter a valid date, time, and capacity.", "danger")
-            return render_template("examiner/slot_form.html", exam=exam, slot=None)
-        starts_at = datetime.combine(slot_date, start_time)
-        ends_at = datetime.combine(slot_date, end_time)
-        if starts_at <= now or ends_at <= starts_at:
-            flash("Choose a future slot with an end time after its start time.", "danger")
-        elif ends_at - starts_at < timedelta(minutes=exam.duration):
-            flash("The slot must be at least as long as the examination duration.", "danger")
-        elif capacity <= 0:
-            flash("Capacity must be greater than zero.", "danger")
-        elif ExaminationSlot.query.filter(
-            ExaminationSlot.examiner_id == profile.id,
-            ExaminationSlot.date == slot_date,
-            ExaminationSlot.start_time < end_time,
-            ExaminationSlot.end_time > start_time,
-            ExaminationSlot.status != "Cancelled",
-        ).first():
-            flash("You already have a slot during that time.", "danger")
+        values, error = _slot_values(exam, profile)
+        if error:
+            flash(error, "danger")
         else:
             db.session.add(ExaminationSlot(
-                examination=exam, examiner=profile, date=slot_date,
-                start_time=start_time, end_time=end_time,
-                max_capacity=capacity, available_seats=capacity,
+                examination=exam, examiner=profile, available_seats=values["max_capacity"],
+                **values,
             ))
             db.session.commit()
             flash("Slot created.", "success")
             return redirect(url_for("examiner.slots"))
     return render_template("examiner/slot_form.html", exam=exam, slot=None)
+
+
+@examiner_bp.route("/slots/<int:slot_id>/edit", methods=["GET", "POST"])
+@role_required("examiner")
+def edit_slot(slot_id):
+    slot = _editable_slot(slot_id)
+    if slot is None:
+        return redirect(url_for("examiner.slots"))
+    if request.method == "POST":
+        values, error = _slot_values(slot.examination, current_user.examiner_profile, exclude_id=slot_id)
+        if error:
+            flash(error, "danger")
+        else:
+            for field, value in values.items():
+                setattr(slot, field, value)
+            slot.available_seats = values["max_capacity"]
+            db.session.commit()
+            flash("Slot updated.", "success")
+            return redirect(url_for("examiner.slots"))
+    return render_template("examiner/slot_form.html", exam=slot.examination, slot=slot)
+
+
+@examiner_bp.route("/slots/<int:slot_id>/delete", methods=["POST"])
+@role_required("examiner")
+def delete_slot(slot_id):
+    slot = _editable_slot(slot_id)
+    if slot is not None:
+        db.session.delete(slot)
+        db.session.commit()
+        flash("Slot removed.", "success")
+    return redirect(url_for("examiner.slots"))

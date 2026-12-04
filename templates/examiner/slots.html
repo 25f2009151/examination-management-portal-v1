@@ -7,7 +7,7 @@
 {% if slots %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>Examination</th><th>Date</th><th>Time</th><th>Seats</th><th>Status</th></tr></thead>
+        <thead><tr><th>Examination</th><th>Date</th><th>Time</th><th>Seats</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
             {% for slot in slots %}
             <tr>
@@ -16,6 +16,14 @@
                 <td>{{ slot.start_time.strftime('%H:%M') }} to {{ slot.end_time.strftime('%H:%M') }}</td>
                 <td>{{ slot.available_seats }} / {{ slot.max_capacity }}</td>
                 <td>{{ slot.status }}</td>
+                <td>
+                    {% if slot.id in editable_ids %}
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('examiner.edit_slot', slot_id=slot.id) }}">Edit</a>
+                    <form method="post" action="{{ url_for('examiner.delete_slot', slot_id=slot.id) }}" class="d-inline" onsubmit="return confirm('Remove this slot?');">
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+                    </form>
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>
