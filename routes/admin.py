@@ -6,6 +6,7 @@ from extensions import db
 from models import Booking, Course, Examination, ExaminationSlot, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
 
 
 @admin_bp.route("/dashboard")
@@ -89,3 +90,39 @@ def delete_course(course_id):
         db.session.commit()
         flash("Course removed.", "success")
     return redirect(url_for("admin.courses"))
+
+
+@admin_bp.route("/examinations")
+@role_required("admin")
+def examinations():
+    exams = Examination.query.join(Course).order_by(Course.code, Examination.name).all()
+    return render_template("admin/examinations.html", examinations=exams)
+
+
+@admin_bp.route("/examinations/new", methods=["GET", "POST"])
+@role_required("admin")
+def create_examination():
+    courses = Course.query.filter_by(status="Active").order_by(Course.code).all()
+    if request.method == "POST":
+        course_id = request.form.get("course_id", type=int)
+        course = db.session.get(Course, course_id) if course_id else None
+        name = request.form.get("name", "").strip()
+        exam_type = request.form.get("exam_type", "")
+        duration = request.form.get("duration", type=int)
+        max_marks = request.form.get("max_marks", type=int)
+        if course is None or course.status != "Active":
+            flash("Choose an active course.", "danger")
+        elif not name or len(name) > 150 or exam_type not in EXAM_TYPES:
+            flash("Enter a valid examination name and type.", "danger")
+        elif duration is None or duration <= 0 or max_marks is None or max_marks <= 0:
+            flash("Duration and maximum marks must be positive whole numbers.", "danger")
+        else:
+            exam = Examination(
+                course=course, name=name, exam_type=exam_type,
+                duration=duration, max_marks=max_marks,
+            )
+            db.session.add(exam)
+            db.session.commit()
+            flash("Examination created.", "success")
+            return redirect(url_for("admin.examinations"))
+    return render_template("admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES)

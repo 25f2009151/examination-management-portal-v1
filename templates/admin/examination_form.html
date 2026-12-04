@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Add Examination - EMP{% endblock %}
+
+{% block content %}
+<h1>Add examination</h1>
+<form method="post" class="card card-body shadow-sm">
+    <div class="mb-3">
+        <label for="course_id" class="form-label">Course</label>
+        <select id="course_id" name="course_id" class="form-select" required>
+            <option value="">Select a course</option>
+            {% for course in courses %}
+            <option value="{{ course.id }}" {% if request.form.get('course_id') == course.id|string %}selected{% endif %}>{{ course.code }} - {{ course.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="mb-3">
+        <label for="name" class="form-label">Examination name</label>
+        <input id="name" name="name" class="form-control" maxlength="150" required value="{{ request.form.get('name', '') }}">
+    </div>
+    <div class="mb-3">
+        <label for="exam_type" class="form-label">Type</label>
+        <select id="exam_type" name="exam_type" class="form-select" required>
+            <option value="">Select a type</option>
+            {% for exam_type in exam_types %}
+            <option value="{{ exam_type }}" {% if request.form.get('exam_type') == exam_type %}selected{% endif %}>{{ exam_type }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="duration" class="form-label">Duration (minutes)</label>
+            <input id="duration" name="duration" type="number" min="1" class="form-control" required value="{{ request.form.get('duration', '') }}">
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="max_marks" class="form-label">Maximum marks</label>
+            <input id="max_marks" name="max_marks" type="number" min="1" class="form-control" required value="{{ request.form.get('max_marks', '') }}">
+        </div>
+    </div>
+    <div>
+        <button class="btn btn-primary" type="submit">Create examination</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.examinations') }}">Cancel</a>
+    </div>
+</form>
+{% endblock %}
