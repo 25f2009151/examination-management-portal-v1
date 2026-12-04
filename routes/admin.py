@@ -125,4 +125,53 @@ def create_examination():
             db.session.commit()
             flash("Examination created.", "success")
             return redirect(url_for("admin.examinations"))
-    return render_template("admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES)
+    return render_template("admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES, exam=None)
+
+
+@admin_bp.route("/examinations/<int:exam_id>/edit", methods=["GET", "POST"])
+@role_required("admin")
+def edit_examination(exam_id):
+    exam = db.session.get(Examination, exam_id)
+    if exam is None:
+        abort(404)
+    courses = Course.query.order_by(Course.code).all()
+    if request.method == "POST":
+        course_id = request.form.get("course_id", type=int)
+        course = db.session.get(Course, course_id) if course_id else None
+        name = request.form.get("name", "").strip()
+        exam_type = request.form.get("exam_type", "")
+        duration = request.form.get("duration", type=int)
+        max_marks = request.form.get("max_marks", type=int)
+        if course is None or (course.status != "Active" and course.id != exam.course_id):
+            flash("Choose an active course.", "danger")
+        elif not name or len(name) > 150 or exam_type not in EXAM_TYPES:
+            flash("Enter a valid examination name and type.", "danger")
+        elif duration is None or duration <= 0 or max_marks is None or max_marks <= 0:
+            flash("Duration and maximum marks must be positive whole numbers.", "danger")
+        elif sum(rubric.max_marks for rubric in exam.rubrics) > max_marks:
+            flash("Maximum marks cannot be less than the total rubric marks.", "danger")
+        else:
+            exam.course = course
+            exam.name = name
+            exam.exam_type = exam_type
+            exam.duration = duration
+            exam.max_marks = max_marks
+            db.session.commit()
+            flash("Examination updated.", "success")
+            return redirect(url_for("admin.examinations"))
+    return render_template("admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES, exam=exam)
+
+
+@admin_bp.route("/examinations/<int:exam_id>/delete", methods=["POST"])
+@role_required("admin")
+def delete_examination(exam_id):
+    exam = db.session.get(Examination, exam_id)
+    if exam is None:
+        abort(404)
+    if exam.slots:
+        flash("This examination has slots and cannot be removed.", "danger")
+    else:
+        db.session.delete(exam)
+        db.session.commit()
+        flash("Examination removed.", "success")
+    return redirect(url_for("admin.examinations"))
