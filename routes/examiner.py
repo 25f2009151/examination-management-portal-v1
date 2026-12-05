@@ -93,10 +93,22 @@ def _slot_values(exam, profile, exclude_id=None):
     }, None
 
 
-def _editable_slot(slot_id):
+def _owned_slot(slot_id):
     slot = db.session.get(ExaminationSlot, slot_id)
     if slot is None or slot.examiner_id != current_user.examiner_profile.id:
         abort(403)
+    return slot
+
+
+def _owned_booking(booking_id):
+    booking = db.session.get(Booking, booking_id)
+    if booking is None or booking.slot.examiner_id != current_user.examiner_profile.id:
+        abort(403)
+    return booking
+
+
+def _editable_slot(slot_id):
+    slot = _owned_slot(slot_id)
     if slot.status != "Available":
         flash("This slot is no longer available for changes.", "warning")
         return None
@@ -173,9 +185,7 @@ def delete_slot(slot_id):
 @examiner_bp.route("/slots/<int:slot_id>/students")
 @role_required("examiner")
 def slot_students(slot_id):
-    slot = db.session.get(ExaminationSlot, slot_id)
-    if slot is None or slot.examiner_id != current_user.examiner_profile.id:
-        abort(403)
+    slot = _owned_slot(slot_id)
     bookings = Booking.query.filter(
         Booking.slot_id == slot_id, Booking.status.in_(("Booked", "Completed"))
     ).order_by(Booking.booking_date).all()
@@ -185,9 +195,7 @@ def slot_students(slot_id):
 @examiner_bp.route("/bookings/<int:booking_id>/evaluate", methods=["GET", "POST"])
 @role_required("examiner")
 def evaluate_booking(booking_id):
-    booking = db.session.get(Booking, booking_id)
-    if booking is None or booking.slot.examiner_id != current_user.examiner_profile.id:
-        abort(403)
+    booking = _owned_booking(booking_id)
     if booking.status != "Booked" or booking.evaluation is not None:
         flash("This booking cannot be evaluated again.", "warning")
         return redirect(url_for("examiner.slot_students", slot_id=booking.slot_id))
