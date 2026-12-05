@@ -14,3 +14,4 @@ An Examination Management Portal web application built for **Modern Application 
 - **M1:** Calling `db.create_all()` before importing `models.py` would skip table creation; imported `models` explicitly in `app.py` and checked `User.query.filter_by(role="admin").first()` before seeding so restarts never create duplicate admins.
 - **M2:** Login originally sent every role to the same home page. Added protected dashboard routes for each role and redirected users to their own dashboard after login.
 - **M3:** Deleting a course or examination with dependent records could remove exam history. Admin removal now blocks courses with examinations and examinations with slots; courses can be set to Inactive instead.
+- **M4:** Direct slot and booking URLs needed the same examiner ownership checks as the dashboard. Shared ownership helpers now reject another examiner's IDs before showing or changing records.
