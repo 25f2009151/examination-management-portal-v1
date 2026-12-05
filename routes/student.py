@@ -1,12 +1,12 @@
 from datetime import datetime
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import or_
 
 from decorators import role_required
 from extensions import db
-from models import Course, Examination, User
+from models import Course, Examination, ExaminationSlot, User
 
 student_bp = Blueprint("student", __name__, url_prefix="/student")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
@@ -69,3 +69,28 @@ def examinations():
         "student/examinations.html", examinations=exams,
         search=search, selected_type=exam_type, exam_types=EXAM_TYPES,
     )
+
+
+@student_bp.route("/examinations/<int:exam_id>/slots")
+@role_required("student")
+def available_slots(exam_id):
+    exam = db.session.get(Examination, exam_id)
+    if exam is None:
+        abort(404)
+    now = datetime.now()
+    if (exam.course.status != "Active" or exam.status != "Booking Open"
+            or not exam.slot_booking_start or not exam.slot_booking_end
+            or not exam.slot_booking_start <= now < exam.slot_booking_end):
+        flash("Booking is not open for this examination.", "warning")
+        return redirect(url_for("student.examinations"))
+    candidates = ExaminationSlot.query.filter(
+        ExaminationSlot.examination_id == exam_id,
+        ExaminationSlot.status == "Available",
+        ExaminationSlot.available_seats > 0,
+        ExaminationSlot.date >= now.date(),
+    ).order_by(ExaminationSlot.date, ExaminationSlot.start_time).all()
+    slots = [
+        slot for slot in candidates
+        if datetime.combine(slot.date, slot.start_time) > now
+    ]
+    return render_template("student/available_slots.html", exam=exam, slots=slots)

@@ -23,7 +23,7 @@
 {% if examinations %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>Course</th><th>Examination</th><th>Type</th><th>Duration</th><th>Booking closes</th></tr></thead>
+        <thead><tr><th>Course</th><th>Examination</th><th>Type</th><th>Duration</th><th>Booking closes</th><th></th></tr></thead>
         <tbody>
             {% for exam in examinations %}
             <tr>
@@ -32,6 +32,7 @@
                 <td>{{ exam.exam_type }}</td>
                 <td>{{ exam.duration }} min</td>
                 <td>{{ exam.slot_booking_end.strftime('%d %b %Y %H:%M') }}</td>
+                <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('student.available_slots', exam_id=exam.id) }}">View slots</a></td>
             </tr>
             {% endfor %}
         </tbody>
