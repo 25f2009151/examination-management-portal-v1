@@ -8,7 +8,7 @@
 {% if bookings %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>Student</th><th>Roll number</th><th>Email</th><th>Booking date</th><th>Status</th></tr></thead>
+        <thead><tr><th>Student</th><th>Roll number</th><th>Email</th><th>Booking date</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
             {% for booking in bookings %}
             <tr>
@@ -17,6 +17,13 @@
                 <td>{{ booking.student.email }}</td>
                 <td>{{ booking.booking_date.strftime('%d %b %Y %H:%M') }}</td>
                 <td>{{ booking.status }}</td>
+                <td>
+                    {% if booking.status == 'Booked' and not booking.evaluation %}
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('examiner.evaluate_booking', booking_id=booking.id) }}">Evaluate</a>
+                    {% elif booking.evaluation %}
+                    {{ booking.evaluation.total_marks }} / {{ slot.examination.max_marks }}
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>

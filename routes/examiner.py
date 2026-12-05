@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta
+from math import isfinite
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from decorators import role_required
 from extensions import db
-from models import Booking, Examination, ExaminationSlot
+from models import Booking, Evaluation, EvaluationScore, Examination, ExaminationSlot
 
 examiner_bp = Blueprint("examiner", __name__, url_prefix="/examiner")
 
@@ -179,3 +180,43 @@ def slot_students(slot_id):
         Booking.slot_id == slot_id, Booking.status.in_(("Booked", "Completed"))
     ).order_by(Booking.booking_date).all()
     return render_template("examiner/slot_students.html", slot=slot, bookings=bookings)
+
+
+@examiner_bp.route("/bookings/<int:booking_id>/evaluate", methods=["GET", "POST"])
+@role_required("examiner")
+def evaluate_booking(booking_id):
+    booking = db.session.get(Booking, booking_id)
+    if booking is None or booking.slot.examiner_id != current_user.examiner_profile.id:
+        abort(403)
+    if booking.status != "Booked" or booking.evaluation is not None:
+        flash("This booking cannot be evaluated again.", "warning")
+        return redirect(url_for("examiner.slot_students", slot_id=booking.slot_id))
+    exam = booking.slot.examination
+    rubrics = sorted(exam.rubrics, key=lambda rubric: rubric.id)
+    if not rubrics or abs(sum(r.max_marks for r in rubrics) - exam.max_marks) > 1e-6 or abs(
+        sum(r.weightage for r in rubrics) - 100
+    ) > 1e-6:
+        flash("The examination rubric must total its maximum marks and 100% weightage before evaluation.", "danger")
+        return redirect(url_for("examiner.slot_students", slot_id=booking.slot_id))
+    if request.method == "POST":
+        scores = []
+        for rubric in rubrics:
+            marks = request.form.get(f"score_{rubric.id}", type=float)
+            if marks is None or not isfinite(marks) or marks < 0 or marks > rubric.max_marks:
+                flash(f"Enter marks from 0 to {rubric.max_marks:g} for {rubric.criterion_name}.", "danger")
+                return render_template("examiner/evaluate.html", booking=booking, rubrics=rubrics)
+            scores.append((rubric, marks))
+        evaluation = Evaluation(
+            booking=booking, examiner_id=current_user.examiner_profile.id,
+            total_marks=sum(marks for _, marks in scores),
+            remarks=request.form.get("remarks", "").strip(),
+        )
+        evaluation.criterion_scores = [
+            EvaluationScore(rubric=rubric, marks_awarded=marks) for rubric, marks in scores
+        ]
+        booking.status = "Completed"
+        db.session.add(evaluation)
+        db.session.commit()
+        flash("Evaluation submitted.", "success")
+        return redirect(url_for("examiner.slot_students", slot_id=booking.slot_id))
+    return render_template("examiner/evaluate.html", booking=booking, rubrics=rubrics)
