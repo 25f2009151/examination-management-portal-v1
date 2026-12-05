@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Available Examinations - EMP{% endblock %}
+
+{% block content %}
+<h1>Available examinations</h1>
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-6">
+        <label for="q" class="visually-hidden">Search examinations</label>
+        <input id="q" name="q" class="form-control" maxlength="100" placeholder="Search by examination or course" value="{{ search }}">
+    </div>
+    <div class="col-md-4">
+        <label for="type" class="visually-hidden">Examination type</label>
+        <select id="type" name="type" class="form-select">
+            <option value="">All types</option>
+            {% for exam_type in exam_types %}
+            <option value="{{ exam_type }}" {% if selected_type == exam_type %}selected{% endif %}>{{ exam_type }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Filter</button></div>
+</form>
+{% if examinations %}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Course</th><th>Examination</th><th>Type</th><th>Duration</th><th>Booking closes</th></tr></thead>
+        <tbody>
+            {% for exam in examinations %}
+            <tr>
+                <td>{{ exam.course.code }} - {{ exam.course.name }}</td>
+                <td>{{ exam.name }}</td>
+                <td>{{ exam.exam_type }}</td>
+                <td>{{ exam.duration }} min</td>
+                <td>{{ exam.slot_booking_end.strftime('%d %b %Y %H:%M') }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted">No examinations are available for these filters.</p>
+{% endif %}
+{% endblock %}

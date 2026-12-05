@@ -1,11 +1,15 @@
+from datetime import datetime
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from sqlalchemy import or_
 
 from decorators import role_required
 from extensions import db
-from models import User
+from models import Course, Examination, User
 
 student_bp = Blueprint("student", __name__, url_prefix="/student")
+EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
 
 
 @student_bp.route("/dashboard")
@@ -39,3 +43,29 @@ def profile():
             flash("Profile updated.", "success")
             return redirect(url_for("student.profile"))
     return render_template("student/profile.html")
+
+
+@student_bp.route("/examinations")
+@role_required("student")
+def examinations():
+    now = datetime.now()
+    search = request.args.get("q", "").strip()[:100]
+    exam_type = request.args.get("type", "").strip()
+    query = Examination.query.join(Course).filter(
+        Course.status == "Active",
+        Examination.status == "Booking Open",
+        Examination.slot_booking_start <= now,
+        Examination.slot_booking_end > now,
+    )
+    if search:
+        match = f"%{search}%"
+        query = query.filter(or_(
+            Examination.name.ilike(match), Course.name.ilike(match), Course.code.ilike(match)
+        ))
+    if exam_type in EXAM_TYPES:
+        query = query.filter(Examination.exam_type == exam_type)
+    exams = query.order_by(Course.code, Examination.name).all()
+    return render_template(
+        "student/examinations.html", examinations=exams,
+        search=search, selected_type=exam_type, exam_types=EXAM_TYPES,
+    )
