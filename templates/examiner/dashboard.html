@@ -9,6 +9,18 @@
     <a class="btn btn-outline-primary" href="{{ url_for('examiner.profile') }}">View profile</a>
     <a class="btn btn-outline-primary" href="{{ url_for('examiner.slots') }}">My slots</a>
 </p>
+<div class="row g-3 mb-4">
+    {% for label, count in counts.items() %}
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h6 text-muted">{{ label }}</h2>
+                <p class="display-6 mb-0">{{ count }}</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
 {% if examinations %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">

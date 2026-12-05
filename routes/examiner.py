@@ -3,6 +3,7 @@ from math import isfinite
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from sqlalchemy import func
 
 from decorators import role_required
 from extensions import db
@@ -14,11 +15,22 @@ examiner_bp = Blueprint("examiner", __name__, url_prefix="/examiner")
 @examiner_bp.route("/dashboard")
 @role_required("examiner")
 def dashboard():
+    examiner_id = current_user.examiner_profile.id
     exams = sorted(
         current_user.examiner_profile.assigned_exams,
         key=lambda exam: (exam.course.code, exam.name),
     )
-    return render_template("examiner/dashboard.html", examinations=exams)
+    bookings = Booking.query.join(Booking.slot).filter(ExaminationSlot.examiner_id == examiner_id)
+    counts = {
+        "My slots": ExaminationSlot.query.filter_by(examiner_id=examiner_id).count(),
+        "Students booked": bookings.filter(
+            Booking.status.in_(("Booked", "Completed"))
+        ).with_entities(func.count(func.distinct(Booking.student_id))).scalar(),
+        "Pending evaluations": bookings.filter(
+            Booking.status == "Booked", ~Booking.evaluation.has()
+        ).count(),
+    }
+    return render_template("examiner/dashboard.html", examinations=exams, counts=counts)
 
 
 @examiner_bp.route("/profile", methods=["GET", "POST"])
