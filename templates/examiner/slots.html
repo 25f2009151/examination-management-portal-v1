@@ -17,6 +17,7 @@
                 <td>{{ slot.available_seats }} / {{ slot.max_capacity }}</td>
                 <td>{{ slot.status }}</td>
                 <td>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('examiner.slot_students', slot_id=slot.id) }}">Students</a>
                     {% if slot.id in editable_ids %}
                     <a class="btn btn-sm btn-outline-primary" href="{{ url_for('examiner.edit_slot', slot_id=slot.id) }}">Edit</a>
                     <form method="post" action="{{ url_for('examiner.delete_slot', slot_id=slot.id) }}" class="d-inline" onsubmit="return confirm('Remove this slot?');">

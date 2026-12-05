@@ -5,7 +5,7 @@ from flask_login import current_user
 
 from decorators import role_required
 from extensions import db
-from models import Examination, ExaminationSlot
+from models import Booking, Examination, ExaminationSlot
 
 examiner_bp = Blueprint("examiner", __name__, url_prefix="/examiner")
 
@@ -167,3 +167,15 @@ def delete_slot(slot_id):
         db.session.commit()
         flash("Slot removed.", "success")
     return redirect(url_for("examiner.slots"))
+
+
+@examiner_bp.route("/slots/<int:slot_id>/students")
+@role_required("examiner")
+def slot_students(slot_id):
+    slot = db.session.get(ExaminationSlot, slot_id)
+    if slot is None or slot.examiner_id != current_user.examiner_profile.id:
+        abort(403)
+    bookings = Booking.query.filter(
+        Booking.slot_id == slot_id, Booking.status.in_(("Booked", "Completed"))
+    ).order_by(Booking.booking_date).all()
+    return render_template("examiner/slot_students.html", slot=slot, bookings=bookings)
