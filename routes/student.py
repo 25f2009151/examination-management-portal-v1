@@ -2,11 +2,11 @@ from datetime import datetime
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
-from sqlalchemy import or_
+from sqlalchemy import case, or_, update
 
 from decorators import role_required
 from extensions import db
-from models import Course, Examination, ExaminationSlot, User
+from models import Booking, Course, Examination, ExaminationSlot, User
 
 student_bp = Blueprint("student", __name__, url_prefix="/student")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
@@ -94,3 +94,48 @@ def available_slots(exam_id):
         if datetime.combine(slot.date, slot.start_time) > now
     ]
     return render_template("student/available_slots.html", exam=exam, slots=slots)
+
+
+@student_bp.route("/slots/<int:slot_id>/book", methods=["POST"])
+@role_required("student")
+def book_slot(slot_id):
+    slot = db.session.get(ExaminationSlot, slot_id)
+    if slot is None:
+        abort(404)
+    exam = slot.examination
+    now = datetime.now()
+    if (exam.course.status != "Active" or exam.status != "Booking Open"
+            or not exam.slot_booking_start or not exam.slot_booking_end
+            or not exam.slot_booking_start <= now < exam.slot_booking_end):
+        flash("Booking is closed for this examination.", "danger")
+    elif Booking.query.join(Booking.slot).filter(
+        Booking.student_id == current_user.id,
+        ExaminationSlot.examination_id == exam.id,
+        Booking.status.in_(("Booked", "Completed")),
+    ).first():
+        flash("You already have a booking for this examination.", "danger")
+    elif slot.status != "Available" or slot.available_seats <= 0:
+        flash("This slot is full or unavailable.", "danger")
+    elif datetime.combine(slot.date, slot.start_time) <= now:
+        flash("This slot has already started.", "danger")
+    else:
+        seats = ExaminationSlot.available_seats
+        result = db.session.execute(
+            update(ExaminationSlot).where(
+                ExaminationSlot.id == slot_id,
+                ExaminationSlot.status == "Available",
+                seats > 0,
+            ).values(
+                available_seats=seats - 1,
+                status=case((seats == 1, "Full"), else_="Available"),
+            )
+        )
+        if result.rowcount == 0:
+            db.session.rollback()
+            flash("This slot is full or unavailable.", "danger")
+        else:
+            db.session.add(Booking(student_id=current_user.id, slot_id=slot_id))
+            db.session.commit()
+            flash("Slot booked successfully.", "success")
+            return redirect(url_for("student.dashboard"))
+    return redirect(url_for("student.examinations"))

@@ -8,7 +8,7 @@
 {% if slots %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>Date</th><th>Time</th><th>Examiner</th><th>Seats left</th></tr></thead>
+        <thead><tr><th>Date</th><th>Time</th><th>Examiner</th><th>Seats left</th><th></th></tr></thead>
         <tbody>
             {% for slot in slots %}
             <tr>
@@ -16,6 +16,11 @@
                 <td>{{ slot.start_time.strftime('%H:%M') }} to {{ slot.end_time.strftime('%H:%M') }}</td>
                 <td>{{ slot.examiner.user.full_name }}</td>
                 <td>{{ slot.available_seats }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('student.book_slot', slot_id=slot.id) }}">
+                        <button class="btn btn-sm btn-primary" type="submit">Book slot</button>
+                    </form>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
