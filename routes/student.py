@@ -171,6 +171,19 @@ def schedule():
     return render_template("student/schedule.html", upcoming=upcoming)
 
 
+@student_bp.route("/history")
+@role_required("student")
+def history():
+    now = datetime.now()
+    records = Booking.query.filter_by(student_id=current_user.id).order_by(Booking.booking_date.desc()).all()
+    past = [
+        booking for booking in records
+        if booking.status in ("Cancelled", "Completed")
+        or datetime.combine(booking.slot.date, booking.slot.start_time) <= now
+    ]
+    return render_template("student/history.html", bookings=past)
+
+
 @student_bp.route("/bookings/<int:booking_id>/cancel", methods=["POST"])
 @role_required("student")
 def cancel_booking(booking_id):

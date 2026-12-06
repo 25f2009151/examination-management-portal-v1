@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Exam History - EMP{% endblock %}
+
+{% block content %}
+<h1>Exam history</h1>
+{% if bookings %}
+{% for booking in bookings %}
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <h2 class="h5">{{ booking.slot.examination.name }} <small class="text-muted">({{ booking.slot.examination.course.code }})</small></h2>
+        <p class="mb-2">{{ booking.slot.date.strftime('%d %b %Y') }} · {{ booking.slot.start_time.strftime('%H:%M') }} · {{ booking.status }}</p>
+        {% if booking.status == 'Completed' and booking.evaluation and booking.slot.examination.status == 'Completed' %}
+        <p><strong>Result:</strong> {{ booking.evaluation.total_marks }} / {{ booking.slot.examination.max_marks }}</p>
+        {% if booking.evaluation.criterion_scores %}
+        <ul>
+            {% for score in booking.evaluation.criterion_scores %}
+            <li>{{ score.rubric.criterion_name }}: {{ score.marks_awarded }} / {{ score.rubric.max_marks }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        <p class="mb-0"><strong>Feedback:</strong> {{ booking.evaluation.remarks or 'No remarks provided.' }}</p>
+        {% elif booking.status == 'Completed' %}
+        <p class="text-muted mb-0">Result not published yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+{% else %}
+<p class="text-muted">No examination history is available yet.</p>
+{% endif %}
+{% endblock %}
