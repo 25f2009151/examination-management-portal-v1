@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Upcoming Schedule - EMP{% endblock %}
+
+{% block content %}
+<h1>Upcoming schedule</h1>
+{% if upcoming %}
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Date</th><th>Time</th><th>Course</th><th>Examination</th><th>Examiner</th><th>Status</th></tr></thead>
+        <tbody>
+            {% for booking in upcoming %}
+            <tr>
+                <td>{{ booking.slot.date.strftime('%d %b %Y') }}</td>
+                <td>{{ booking.slot.start_time.strftime('%H:%M') }} to {{ booking.slot.end_time.strftime('%H:%M') }}</td>
+                <td>{{ booking.slot.examination.course.code }}</td>
+                <td>{{ booking.slot.examination.name }}</td>
+                <td>{{ booking.slot.examiner.user.full_name }}</td>
+                <td>{{ booking.status }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted">You have no upcoming examinations.</p>
+{% endif %}
+<a href="{{ url_for('student.bookings') }}">View all bookings</a>
+{% endblock %}

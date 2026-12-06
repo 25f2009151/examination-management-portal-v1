@@ -155,6 +155,22 @@ def bookings():
     return render_template("student/bookings.html", bookings=records, cancellable_ids=cancellable_ids)
 
 
+@student_bp.route("/schedule")
+@role_required("student")
+def schedule():
+    now = datetime.now()
+    candidates = Booking.query.join(Booking.slot).filter(
+        Booking.student_id == current_user.id,
+        Booking.status == "Booked",
+        ExaminationSlot.date >= now.date(),
+    ).order_by(ExaminationSlot.date, ExaminationSlot.start_time).all()
+    upcoming = [
+        booking for booking in candidates
+        if datetime.combine(booking.slot.date, booking.slot.start_time) > now
+    ]
+    return render_template("student/schedule.html", upcoming=upcoming)
+
+
 @student_bp.route("/bookings/<int:booking_id>/cancel", methods=["POST"])
 @role_required("student")
 def cancel_booking(booking_id):
