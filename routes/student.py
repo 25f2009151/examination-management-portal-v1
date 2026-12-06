@@ -15,7 +15,35 @@ EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
 @student_bp.route("/dashboard")
 @role_required("student")
 def dashboard():
-    return render_template("student/dashboard.html")
+    now = datetime.now()
+    records = Booking.query.filter_by(student_id=current_user.id).all()
+    upcoming = sorted(
+        (
+            booking for booking in records
+            if booking.status == "Booked"
+            and datetime.combine(booking.slot.date, booking.slot.start_time) > now
+        ),
+        key=lambda booking: (booking.slot.date, booking.slot.start_time),
+    )
+    counts = {
+        "Available examinations": Examination.query.join(Course).filter(
+            Course.status == "Active",
+            Examination.status == "Booking Open",
+            Examination.slot_booking_start <= now,
+            Examination.slot_booking_end > now,
+        ).count(),
+        "Active bookings": sum(booking.status == "Booked" for booking in records),
+        "Upcoming exams": len(upcoming),
+        "Published results": sum(
+            booking.status == "Completed" and booking.evaluation is not None
+            and booking.slot.examination.status == "Completed"
+            for booking in records
+        ),
+    }
+    return render_template(
+        "student/dashboard.html", counts=counts,
+        next_booking=upcoming[0] if upcoming else None,
+    )
 
 
 @student_bp.route("/profile", methods=["GET", "POST"])
