@@ -139,3 +139,41 @@ def book_slot(slot_id):
             flash("Slot booked successfully.", "success")
             return redirect(url_for("student.dashboard"))
     return redirect(url_for("student.examinations"))
+
+
+@student_bp.route("/bookings")
+@role_required("student")
+def bookings():
+    records = Booking.query.filter_by(student_id=current_user.id).order_by(Booking.booking_date.desc()).all()
+    now = datetime.now()
+    cancellable_ids = {
+        booking.id for booking in records
+        if booking.status == "Booked" and booking.slot.examination.slot_booking_end
+        and now < booking.slot.examination.slot_booking_end
+        and now < datetime.combine(booking.slot.date, booking.slot.start_time)
+    }
+    return render_template("student/bookings.html", bookings=records, cancellable_ids=cancellable_ids)
+
+
+@student_bp.route("/bookings/<int:booking_id>/cancel", methods=["POST"])
+@role_required("student")
+def cancel_booking(booking_id):
+    booking = db.session.get(Booking, booking_id)
+    if booking is None or booking.student_id != current_user.id:
+        abort(403)
+    now = datetime.now()
+    if booking.status != "Booked":
+        flash("Only an active booking can be cancelled.", "danger")
+    elif (not booking.slot.examination.slot_booking_end
+            or now >= booking.slot.examination.slot_booking_end
+            or now >= datetime.combine(booking.slot.date, booking.slot.start_time)):
+        flash("The cancellation deadline has passed.", "danger")
+    else:
+        slot = booking.slot
+        booking.status = "Cancelled"
+        slot.available_seats = min(slot.max_capacity, slot.available_seats + 1)
+        if slot.status == "Full":
+            slot.status = "Available"
+        db.session.commit()
+        flash("Booking cancelled. The seat is available again.", "success")
+    return redirect(url_for("student.bookings"))
