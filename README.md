@@ -16,3 +16,4 @@ An Examination Management Portal web application built for **Modern Application 
 - **M3:** Deleting a course or examination with dependent records could remove exam history. Admin removal now blocks courses with examinations and examinations with slots; courses can be set to Inactive instead.
 - **M4:** Direct slot and booking URLs needed the same examiner ownership checks as the dashboard. Shared ownership helpers now reject another examiner's IDs before showing or changing records.
 - **M5:** Booking and cancellation could leave seat counts inconsistent. Booking now checks the window, duplicate records, and capacity before reducing seats; cancellation restores a seat before the deadline.
+- **M6:** An examination could be marked Completed before a scheduled slot had finished. Completion now waits until every slot has ended and every active booking has been evaluated or cancelled.
