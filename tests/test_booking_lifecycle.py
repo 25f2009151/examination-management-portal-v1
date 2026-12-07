@@ -40,7 +40,7 @@ class BookingLifecycleTests(unittest.TestCase):
             )
             db.session.add_all([student, examiner, slot])
             db.session.commit()
-            cls.student_id, cls.slot_id = student.id, slot.id
+            cls.student_id, cls.examiner_id, cls.slot_id = student.id, examiner.id, slot.id
 
     @classmethod
     def tearDownClass(cls):
@@ -58,7 +58,7 @@ class BookingLifecycleTests(unittest.TestCase):
         self.assertEqual(client.post(f"/student/slots/{self.slot_id}/book").status_code, 302)
         with self.app.app_context():
             slot = self.db.session.get(self.ExaminationSlot, self.slot_id)
-            booking = self.Booking.query.filter_by(student_id=self.student_id).one()
+            booking = self.Booking.query.filter_by(student_id=self.student_id, slot_id=self.slot_id).one()
             self.assertEqual((slot.available_seats, slot.status, booking.status), (0, "Full", "Booked"))
             booking_id = booking.id
 
@@ -67,6 +67,50 @@ class BookingLifecycleTests(unittest.TestCase):
             slot = self.db.session.get(self.ExaminationSlot, self.slot_id)
             booking = self.db.session.get(self.Booking, booking_id)
             self.assertEqual((slot.available_seats, slot.status, booking.status), (1, "Available", "Cancelled"))
+
+    def test_evaluation_completes_booking(self):
+        from models import Course, Examination, ExaminationRubric, ExaminationSlot, User
+
+        with self.app.app_context():
+            now = datetime.now()
+            course = Course(code="EVAL", name="Evaluation Course")
+            exam = Examination(course=course, name="Assessment", exam_type="Assessment", duration=30,
+                               max_marks=100, status="Booking Open",
+                               slot_creation_start=now - timedelta(days=3),
+                               slot_creation_end=now - timedelta(days=2),
+                               slot_booking_start=now - timedelta(days=1),
+                               slot_booking_end=now + timedelta(hours=1))
+            rubric = ExaminationRubric(examination=exam, criterion_name="Work", max_marks=100, weightage=100)
+            start = now + timedelta(days=2)
+            examiner = self.db.session.get(User, self.examiner_id)
+            slot = ExaminationSlot(examination=exam, examiner=examiner.examiner_profile,
+                                   date=start.date(), start_time=start.time().replace(second=0, microsecond=0),
+                                   end_time=(start + timedelta(hours=1)).time().replace(second=0, microsecond=0),
+                                   max_capacity=1, available_seats=1)
+            self.db.session.add_all([rubric, slot])
+            self.db.session.commit()
+            slot_id, rubric_id = slot.id, rubric.id
+
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(self.student_id)
+            session["_fresh"] = True
+        client.post(f"/student/slots/{slot_id}/book")
+        with self.app.app_context():
+            booking = self.Booking.query.filter_by(student_id=self.student_id, slot_id=slot_id).one()
+            self.assertEqual(booking.status, "Booked")
+            booking_id = booking.id
+
+        with client.session_transaction() as session:
+            session["_user_id"] = str(self.examiner_id)
+        response = client.post(f"/examiner/bookings/{booking_id}/evaluate",
+                               data={f"score_{rubric_id}": "84", "remarks": "Good work"})
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            booking = self.db.session.get(self.Booking, booking_id)
+            self.assertEqual(booking.status, "Completed")
+            self.assertEqual(booking.evaluation.total_marks, 84)
+            self.assertEqual(booking.evaluation.remarks, "Good work")
 
 
 if __name__ == "__main__":
