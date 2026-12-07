@@ -226,11 +226,17 @@ def cancel_booking(booking_id):
             or now >= datetime.combine(booking.slot.date, booking.slot.start_time)):
         flash("The cancellation deadline has passed.", "danger")
     else:
-        slot = booking.slot
-        booking.status = "Cancelled"
-        slot.available_seats = min(slot.max_capacity, slot.available_seats + 1)
-        if slot.status == "Full":
-            slot.status = "Available"
-        db.session.commit()
-        flash("Booking cancelled. The seat is available again.", "success")
+        seats = ExaminationSlot.available_seats
+        restored = db.session.execute(update(ExaminationSlot).where(
+            ExaminationSlot.id == booking.slot_id,
+            ExaminationSlot.status.in_(("Available", "Full")),
+            seats < ExaminationSlot.max_capacity,
+        ).values(available_seats=seats + 1, status="Available"))
+        if restored.rowcount == 0:
+            db.session.rollback()
+            flash("This booking could not be cancelled. Please contact an admin.", "danger")
+        else:
+            booking.status = "Cancelled"
+            db.session.commit()
+            flash("Booking cancelled. The seat is available again.", "success")
     return redirect(url_for("student.bookings"))
