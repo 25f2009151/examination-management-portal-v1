@@ -324,6 +324,20 @@ def edit_timeline(exam_id):
             <= dates["slot_booking_start"] < dates["slot_booking_end"]
         ):
             flash("Set the slot creation window before the booking window, with each start before its end.", "danger")
+        elif status == "Slot Creation" and not (
+            dates["slot_creation_start"] <= datetime.now() < dates["slot_creation_end"]
+        ):
+            flash("Slot Creation status requires an active slot creation window.", "danger")
+        elif status == "Booking Open" and not (
+            dates["slot_booking_start"] <= datetime.now() < dates["slot_booking_end"]
+        ):
+            flash("Booking Open status requires an active booking window.", "danger")
+        elif status == "Completed" and dates["slot_booking_end"] > datetime.now():
+            flash("The booking window must end before completing an examination.", "danger")
+        elif status == "Completed" and any(
+            booking.status == "Booked" for slot in exam.slots for booking in slot.bookings
+        ):
+            flash("Evaluate or cancel all active bookings before completing an examination.", "danger")
         else:
             for field, value in dates.items():
                 setattr(exam, field, value)

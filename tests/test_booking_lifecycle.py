@@ -112,6 +112,27 @@ class BookingLifecycleTests(unittest.TestCase):
             self.assertEqual(booking.evaluation.total_marks, 84)
             self.assertEqual(booking.evaluation.remarks, "Good work")
 
+    def test_expired_booking_window_closes_examination(self):
+        from models import Course, Examination
+
+        with self.app.app_context():
+            now = datetime.now()
+            exam = Examination(
+                course=Course(code="OLD", name="Old Course"), name="Old Viva",
+                exam_type="Viva", duration=30, max_marks=100, status="Booking Open",
+                slot_creation_start=now - timedelta(days=4),
+                slot_creation_end=now - timedelta(days=3),
+                slot_booking_start=now - timedelta(days=2),
+                slot_booking_end=now - timedelta(days=1),
+            )
+            self.db.session.add(exam)
+            self.db.session.commit()
+            exam_id = exam.id
+
+        self.app.test_client().get("/")
+        with self.app.app_context():
+            self.assertEqual(self.db.session.get(Examination, exam_id).status, "Closed")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,6 +48,9 @@ def create_app(config_class=Config):
     app.register_blueprint(examiner_bp)
     app.register_blueprint(student_bp)
 
+    from exam_status import close_expired_windows
+    app.before_request(close_expired_windows)
+
     @app.route("/")
     def index():
         if current_user.is_authenticated:
