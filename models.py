@@ -128,6 +128,24 @@ class ExaminationSlot(db.Model):
     examination = db.relationship("Examination", back_populates="slots")
     examiner = db.relationship("ExaminerProfile", back_populates="slots")
     bookings = db.relationship("Booking", back_populates="slot", cascade="all, delete-orphan")
+    assignment_changes = db.relationship(
+        "SlotAssignmentChange", back_populates="slot", cascade="all, delete-orphan",
+        order_by="SlotAssignmentChange.changed_at.desc()",
+    )
+
+
+class SlotAssignmentChange(db.Model):
+    __tablename__ = "slot_assignment_changes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"), nullable=False)
+    previous_examiner_id = db.Column(db.Integer, db.ForeignKey("examiner_profiles.id"), nullable=False)
+    new_examiner_id = db.Column(db.Integer, db.ForeignKey("examiner_profiles.id"), nullable=False)
+    changed_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    slot = db.relationship("ExaminationSlot", back_populates="assignment_changes")
+    previous_examiner = db.relationship("ExaminerProfile", foreign_keys=[previous_examiner_id])
+    new_examiner = db.relationship("ExaminerProfile", foreign_keys=[new_examiner_id])
 
 
 class Booking(db.Model):

@@ -190,7 +190,7 @@ def delete_slot(slot_id):
     if slot is not None:
         if BookingChange.query.filter(
             (BookingChange.previous_slot_id == slot_id) | (BookingChange.new_slot_id == slot_id)
-        ).first():
+        ).first() or slot.assignment_changes:
             flash("This slot is part of booking history and cannot be removed.", "warning")
         else:
             db.session.delete(slot)

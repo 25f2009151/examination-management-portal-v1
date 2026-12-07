@@ -6,7 +6,7 @@ from sqlalchemy import case, func, or_, update
 
 from decorators import role_required
 from extensions import db
-from models import Booking, BookingChange, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, ExaminerProfile, User
+from models import Booking, BookingChange, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, ExaminerProfile, SlotAssignmentChange, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
@@ -385,6 +385,36 @@ def students():
 def slots():
     records = ExaminationSlot.query.order_by(ExaminationSlot.date, ExaminationSlot.start_time).all()
     return render_template("admin/slots.html", slots=records)
+
+
+@admin_bp.route("/slots/<int:slot_id>/reassign", methods=["GET", "POST"])
+@role_required("admin")
+def reassign_slot(slot_id):
+    slot = db.session.get(ExaminationSlot, slot_id)
+    if slot is None:
+        abort(404)
+    if (slot.status in ("Cancelled", "Completed")
+            or datetime.combine(slot.date, slot.start_time) <= datetime.now()
+            or any(booking.status == "Completed" for booking in slot.bookings)):
+        flash("This slot can no longer be reassigned.", "danger")
+        return redirect(url_for("admin.slots"))
+    examiners = [profile for profile in slot.examination.assigned_examiners
+                 if profile.status == "approved" and profile.id != slot.examiner_id]
+    examiners.sort(key=lambda profile: profile.user.full_name)
+    if request.method == "POST":
+        replacement = next((profile for profile in examiners
+                            if profile.id == request.form.get("examiner_id", type=int)), None)
+        if replacement is None:
+            flash("Choose an approved examiner assigned to this examination.", "danger")
+        else:
+            slot.assignment_changes.append(SlotAssignmentChange(
+                previous_examiner_id=slot.examiner_id, new_examiner_id=replacement.id,
+            ))
+            slot.examiner_id = replacement.id
+            db.session.commit()
+            flash("Examiner reassigned.", "success")
+            return redirect(url_for("admin.slots"))
+    return render_template("admin/reassign_slot.html", slot=slot, examiners=examiners)
 
 
 @admin_bp.route("/bookings")
