@@ -7,7 +7,7 @@
 {% if bookings %}
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>ID</th><th>Student</th><th>Course</th><th>Examination</th><th>Slot</th><th>Booked on</th><th>Status</th></tr></thead>
+        <thead><tr><th>ID</th><th>Student</th><th>Course</th><th>Examination</th><th>Slot</th><th>Booked on</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
             {% for booking in bookings %}
             <tr>
@@ -18,6 +18,7 @@
                 <td>{{ booking.slot.date.strftime('%d %b %Y') }} {{ booking.slot.start_time.strftime('%H:%M') }}</td>
                 <td>{{ booking.booking_date.strftime('%d %b %Y %H:%M') }}</td>
                 <td>{{ booking.status }}</td>
+                <td>{% if booking.status == 'Booked' and not booking.evaluation %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.reschedule_booking', booking_id=booking.id) }}">Reschedule</a>{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>

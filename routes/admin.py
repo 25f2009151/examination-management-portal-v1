@@ -2,11 +2,11 @@ from datetime import datetime
 from math import isfinite
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_, update
 
 from decorators import role_required
 from extensions import db
-from models import Booking, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, ExaminerProfile, User
+from models import Booking, BookingChange, Course, EvaluationScore, Examination, ExaminationRubric, ExaminationSlot, ExaminerProfile, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 EXAM_TYPES = ("Viva", "Practical", "Project Demo", "Assessment")
@@ -392,6 +392,65 @@ def slots():
 def bookings():
     records = Booking.query.order_by(Booking.booking_date.desc()).all()
     return render_template("admin/bookings.html", bookings=records)
+
+
+@admin_bp.route("/bookings/<int:booking_id>/reschedule", methods=["GET", "POST"])
+@role_required("admin")
+def reschedule_booking(booking_id):
+    booking = db.session.get(Booking, booking_id)
+    if booking is None:
+        abort(404)
+    if booking.status != "Booked" or booking.evaluation is not None:
+        flash("Only unevaluated active bookings can be rescheduled.", "danger")
+        return redirect(url_for("admin.bookings"))
+    now = datetime.now()
+    slots = ExaminationSlot.query.filter(
+        ExaminationSlot.examination_id == booking.slot.examination_id,
+        ExaminationSlot.id != booking.slot_id,
+        ExaminationSlot.status == "Available",
+        ExaminationSlot.available_seats > 0,
+        ExaminationSlot.date >= now.date(),
+    ).order_by(ExaminationSlot.date, ExaminationSlot.start_time).all()
+    slots = [slot for slot in slots if datetime.combine(slot.date, slot.start_time) > now]
+    if request.method == "POST":
+        target = next((slot for slot in slots if slot.id == request.form.get("slot_id", type=int)), None)
+        duplicate = Booking.query.join(Booking.slot).filter(
+            Booking.student_id == booking.student_id,
+            Booking.id != booking.id,
+            Booking.status.in_(("Booked", "Completed")),
+            ExaminationSlot.examination_id == booking.slot.examination_id,
+        ).first()
+        if duplicate:
+            flash("The student already has another active booking for this examination.", "danger")
+        elif target is None:
+            flash("Choose an available future slot for the same examination.", "danger")
+        else:
+            seats = ExaminationSlot.available_seats
+            taken = db.session.execute(update(ExaminationSlot).where(
+                ExaminationSlot.id == target.id,
+                ExaminationSlot.status == "Available",
+                seats > 0,
+            ).values(
+                available_seats=seats - 1,
+                status=case((seats == 1, "Full"), else_="Available"),
+            ))
+            restored = db.session.execute(update(ExaminationSlot).where(
+                ExaminationSlot.id == booking.slot_id,
+                ExaminationSlot.status.in_(("Available", "Full")),
+                seats < ExaminationSlot.max_capacity,
+            ).values(available_seats=seats + 1, status="Available")) if taken.rowcount else None
+            if not taken.rowcount or not restored.rowcount:
+                db.session.rollback()
+                flash("The slot availability changed. Please try again.", "danger")
+            else:
+                booking.changes.append(BookingChange(
+                    previous_slot_id=booking.slot_id, new_slot_id=target.id,
+                ))
+                booking.slot_id = target.id
+                db.session.commit()
+                flash("Booking rescheduled.", "success")
+                return redirect(url_for("admin.bookings"))
+    return render_template("admin/reschedule_booking.html", booking=booking, slots=slots)
 
 
 @admin_bp.route("/search")

@@ -144,6 +144,24 @@ class Booking(db.Model):
     evaluation = db.relationship(
         "Evaluation", back_populates="booking", uselist=False, cascade="all, delete-orphan"
     )
+    changes = db.relationship(
+        "BookingChange", back_populates="booking", cascade="all, delete-orphan",
+        order_by="BookingChange.changed_at.desc()",
+    )
+
+
+class BookingChange(db.Model):
+    __tablename__ = "booking_changes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    booking_id = db.Column(db.Integer, db.ForeignKey("bookings.id"), nullable=False)
+    previous_slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"), nullable=False)
+    new_slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"), nullable=False)
+    changed_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    booking = db.relationship("Booking", back_populates="changes")
+    previous_slot = db.relationship("ExaminationSlot", foreign_keys=[previous_slot_id])
+    new_slot = db.relationship("ExaminationSlot", foreign_keys=[new_slot_id])
 
 
 class Evaluation(db.Model):

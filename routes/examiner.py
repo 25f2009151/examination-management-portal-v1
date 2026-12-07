@@ -7,7 +7,7 @@ from sqlalchemy import func
 
 from decorators import role_required
 from extensions import db
-from models import Booking, Evaluation, EvaluationScore, Examination, ExaminationSlot
+from models import Booking, BookingChange, Evaluation, EvaluationScore, Examination, ExaminationSlot
 
 examiner_bp = Blueprint("examiner", __name__, url_prefix="/examiner")
 
@@ -188,9 +188,14 @@ def edit_slot(slot_id):
 def delete_slot(slot_id):
     slot = _editable_slot(slot_id)
     if slot is not None:
-        db.session.delete(slot)
-        db.session.commit()
-        flash("Slot removed.", "success")
+        if BookingChange.query.filter(
+            (BookingChange.previous_slot_id == slot_id) | (BookingChange.new_slot_id == slot_id)
+        ).first():
+            flash("This slot is part of booking history and cannot be removed.", "warning")
+        else:
+            db.session.delete(slot)
+            db.session.commit()
+            flash("Slot removed.", "success")
     return redirect(url_for("examiner.slots"))
 
 

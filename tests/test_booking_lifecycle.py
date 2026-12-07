@@ -133,6 +133,44 @@ class BookingLifecycleTests(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(self.db.session.get(Examination, exam_id).status, "Closed")
 
+    def test_admin_reschedule_updates_both_slots(self):
+        from models import Booking, Course, Examination, ExaminationSlot, User
+
+        with self.app.app_context():
+            examiner = self.db.session.get(User, self.examiner_id).examiner_profile
+            exam = Examination(course=Course(code="MOVE", name="Move Course"), name="Move Viva",
+                               exam_type="Viva", duration=30, max_marks=100)
+            day = (datetime.now() + timedelta(days=4)).date()
+            old = ExaminationSlot(examination=exam, examiner=examiner, date=day,
+                                  start_time=datetime.strptime("10:00", "%H:%M").time(),
+                                  end_time=datetime.strptime("11:00", "%H:%M").time(),
+                                  max_capacity=1, available_seats=0, status="Full")
+            new = ExaminationSlot(examination=exam, examiner=examiner, date=day,
+                                  start_time=datetime.strptime("12:00", "%H:%M").time(),
+                                  end_time=datetime.strptime("13:00", "%H:%M").time(),
+                                  max_capacity=1, available_seats=1)
+            booking = Booking(student_id=self.student_id, slot=old)
+            self.db.session.add_all([old, new, booking])
+            self.db.session.commit()
+            booking_id, old_id, new_id = booking.id, old.id, new.id
+            admin_id = User.query.filter_by(role="admin").one().id
+
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(admin_id)
+            session["_fresh"] = True
+        response = client.post(f"/admin/bookings/{booking_id}/reschedule", data={"slot_id": new_id})
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            booking = self.db.session.get(Booking, booking_id)
+            old = self.db.session.get(ExaminationSlot, old_id)
+            new = self.db.session.get(ExaminationSlot, new_id)
+            self.assertEqual(booking.slot_id, new_id)
+            self.assertEqual((old.available_seats, old.status), (1, "Available"))
+            self.assertEqual((new.available_seats, new.status), (0, "Full"))
+            self.assertEqual(len(booking.changes), 1)
+            self.assertEqual(booking.changes[0].previous_slot_id, old_id)
+
 
 if __name__ == "__main__":
     unittest.main()
