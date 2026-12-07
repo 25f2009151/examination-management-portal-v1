@@ -19,6 +19,7 @@
                 <td>{{ booking.booking_date.strftime('%d %b %Y %H:%M') }}</td>
                 <td>{{ booking.status }}</td>
                 <td>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('student.booking_detail', booking_id=booking.id) }}">Details</a>
                     {% if booking.id in cancellable_ids %}
                     <form method="post" action="{{ url_for('student.cancel_booking', booking_id=booking.id) }}" onsubmit="return confirm('Cancel this booking?');">
                         <button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>

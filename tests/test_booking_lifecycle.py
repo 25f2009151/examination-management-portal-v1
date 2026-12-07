@@ -209,6 +209,36 @@ class BookingLifecycleTests(unittest.TestCase):
             self.assertEqual(len(slot.assignment_changes), 1)
             self.assertEqual(slot.assignment_changes[0].previous_examiner_id, first_id)
 
+    def test_student_cannot_open_another_students_result(self):
+        from models import Booking, Evaluation, User
+
+        with self.app.app_context():
+            other = User(username="otherstudent", email="otherstudent@example.com",
+                         full_name="Other Student", role="student")
+            other.set_password("example")
+            booking = Booking(student=other, slot_id=self.slot_id, status="Completed")
+            booking.evaluation = Evaluation(examiner_id=self.db.session.get(User, self.examiner_id).examiner_profile.id,
+                                            total_marks=79, remarks="Private feedback")
+            self.db.session.add(booking)
+            self.db.session.commit()
+            booking.slot.examination.status = "Completed"
+            self.db.session.commit()
+            booking_id, other_id = booking.id, other.id
+
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(self.student_id)
+            session["_fresh"] = True
+        self.assertEqual(client.get(f"/student/bookings/{booking_id}").status_code, 404)
+        self.assertEqual(client.post(f"/student/bookings/{booking_id}/cancel").status_code, 404)
+        self.assertNotIn(b"Private feedback", client.get("/student/history").data)
+
+        with client.session_transaction() as session:
+            session["_user_id"] = str(other_id)
+        own_result = client.get(f"/student/bookings/{booking_id}")
+        self.assertEqual(own_result.status_code, 200)
+        self.assertIn(b"Private feedback", own_result.data)
+
 
 if __name__ == "__main__":
     unittest.main()

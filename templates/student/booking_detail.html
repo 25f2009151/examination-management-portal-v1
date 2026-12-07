@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Booking details - EMP{% endblock %}
+{% block content %}
+<h1>Booking #{{ booking.id }}</h1>
+<p>{{ booking.slot.examination.name }} · {{ booking.slot.examination.course.code }} · {{ booking.status }}</p>
+<p>Slot: {{ booking.slot.date.strftime('%d %b %Y') }} {{ booking.slot.start_time.strftime('%H:%M') }} · {{ booking.slot.examiner.user.full_name }}</p>
+{% if booking.changes %}
+<h2 class="h5">Reschedule history</h2>
+<ul>{% for change in booking.changes %}<li>{{ change.changed_at.strftime('%d %b %Y %H:%M') }}: {{ change.previous_slot.date.strftime('%d %b %Y') }} {{ change.previous_slot.start_time.strftime('%H:%M') }} → {{ change.new_slot.date.strftime('%d %b %Y') }} {{ change.new_slot.start_time.strftime('%H:%M') }}</li>{% endfor %}</ul>
+{% endif %}
+{% if published %}
+<h2 class="h5">Result</h2>
+<p>{{ booking.evaluation.total_marks }} / {{ booking.slot.examination.max_marks }}</p>
+{% if booking.evaluation.remarks %}<p>Feedback: {{ booking.evaluation.remarks }}</p>{% endif %}
+<ul>{% for score in booking.evaluation.criterion_scores %}<li>{{ score.rubric.criterion_name }}: {{ score.marks_awarded }} / {{ score.rubric.max_marks }}</li>{% endfor %}</ul>
+{% elif booking.status == 'Completed' %}
+<p class="text-muted">Result and feedback will appear when the examination is completed.</p>
+{% endif %}
+<a class="btn btn-link" href="{{ url_for('student.bookings') }}">Back to bookings</a>
+{% endblock %}

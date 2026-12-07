@@ -212,12 +212,23 @@ def history():
     return render_template("student/history.html", bookings=past)
 
 
+@student_bp.route("/bookings/<int:booking_id>")
+@role_required("student")
+def booking_detail(booking_id):
+    booking = Booking.query.filter_by(id=booking_id, student_id=current_user.id).first()
+    if booking is None:
+        abort(404)
+    published = (booking.status == "Completed" and booking.evaluation is not None
+                 and booking.slot.examination.status == "Completed")
+    return render_template("student/booking_detail.html", booking=booking, published=published)
+
+
 @student_bp.route("/bookings/<int:booking_id>/cancel", methods=["POST"])
 @role_required("student")
 def cancel_booking(booking_id):
-    booking = db.session.get(Booking, booking_id)
-    if booking is None or booking.student_id != current_user.id:
-        abort(403)
+    booking = Booking.query.filter_by(id=booking_id, student_id=current_user.id).first()
+    if booking is None:
+        abort(404)
     now = datetime.now()
     if booking.status != "Booked":
         flash("Only an active booking can be cancelled.", "danger")

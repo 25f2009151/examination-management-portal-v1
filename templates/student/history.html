@@ -9,6 +9,7 @@
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <h2 class="h5">{{ booking.slot.examination.name }} <small class="text-muted">({{ booking.slot.examination.course.code }})</small></h2>
+        <a class="btn btn-sm btn-outline-secondary mb-2" href="{{ url_for('student.booking_detail', booking_id=booking.id) }}">Booking details</a>
         <p class="mb-2">{{ booking.slot.date.strftime('%d %b %Y') }} · {{ booking.slot.start_time.strftime('%H:%M') }} · {{ booking.status }}</p>
         {% if booking.status == 'Completed' and booking.evaluation and booking.slot.examination.status == 'Completed' %}
         <p><strong>Result:</strong> {{ booking.evaluation.total_marks }} / {{ booking.slot.examination.max_marks }}</p>
