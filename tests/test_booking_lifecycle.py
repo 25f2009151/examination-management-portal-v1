@@ -152,7 +152,7 @@ class BookingLifecycleTests(unittest.TestCase):
             booking = Booking(student_id=self.student_id, slot=old)
             self.db.session.add_all([old, new, booking])
             self.db.session.commit()
-            booking_id, old_id, new_id = booking.id, old.id, new.id
+            booking_id, old_id, new_id, exam_id = booking.id, old.id, new.id, exam.id
             admin_id = User.query.filter_by(role="admin").one().id
 
         client = self.app.test_client()
@@ -170,6 +170,10 @@ class BookingLifecycleTests(unittest.TestCase):
             self.assertEqual((new.available_seats, new.status), (0, "Full"))
             self.assertEqual(len(booking.changes), 1)
             self.assertEqual(booking.changes[0].previous_slot_id, old_id)
+        history = client.get(f"/admin/examinations/{exam_id}/history")
+        self.assertEqual(history.status_code, 200)
+        self.assertIn(b"Reschedules", history.data)
+        self.assertIn(f"Booking #{booking_id}".encode(), history.data)
 
     def test_admin_reassigns_approved_examiner(self):
         from models import Course, Examination, ExaminationSlot, ExaminerProfile, User

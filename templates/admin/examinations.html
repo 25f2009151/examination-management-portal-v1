@@ -24,6 +24,7 @@
                     <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.edit_examination', exam_id=exam.id) }}">Edit</a>
                     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.rubrics', exam_id=exam.id) }}">Rubric</a>
                     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_timeline', exam_id=exam.id) }}">Timeline</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.examination_history', exam_id=exam.id) }}">History</a>
                     {% if exam.status in ['Draft', 'Closed'] %}
                     <form method="post" action="{{ url_for('admin.change_exam_window', exam_id=exam.id, action='open_slots') }}" class="d-inline">
                         <button class="btn btn-sm btn-outline-success" type="submit">Open slots</button>

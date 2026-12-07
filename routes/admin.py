@@ -424,6 +424,17 @@ def bookings():
     return render_template("admin/bookings.html", bookings=records)
 
 
+@admin_bp.route("/examinations/<int:exam_id>/history")
+@role_required("admin")
+def examination_history(exam_id):
+    exam = _get_examination(exam_id)
+    slots = sorted(exam.slots, key=lambda slot: (slot.date, slot.start_time))
+    bookings = Booking.query.join(Booking.slot).filter(
+        ExaminationSlot.examination_id == exam_id,
+    ).order_by(Booking.booking_date.desc()).all()
+    return render_template("admin/examination_history.html", exam=exam, slots=slots, bookings=bookings)
+
+
 @admin_bp.route("/bookings/<int:booking_id>/reschedule", methods=["GET", "POST"])
 @role_required("admin")
 def reschedule_booking(booking_id):

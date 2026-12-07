@@ -18,7 +18,10 @@
                 <td>{{ booking.slot.date.strftime('%d %b %Y') }} {{ booking.slot.start_time.strftime('%H:%M') }}</td>
                 <td>{{ booking.booking_date.strftime('%d %b %Y %H:%M') }}</td>
                 <td>{{ booking.status }}</td>
-                <td>{% if booking.status == 'Booked' and not booking.evaluation %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.reschedule_booking', booking_id=booking.id) }}">Reschedule</a>{% endif %}</td>
+                <td>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.examination_history', exam_id=booking.slot.examination_id) }}">History</a>
+                    {% if booking.status == 'Booked' and not booking.evaluation %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.reschedule_booking', booking_id=booking.id) }}">Reschedule</a>{% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>

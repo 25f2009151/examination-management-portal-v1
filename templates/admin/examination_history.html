@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Examination history - EMP{% endblock %}
+{% block content %}
+<h1>{{ exam.name }} history</h1>
+<p>{{ exam.course.code }} · {{ exam.exam_type }} · {{ exam.status }}</p>
+<h2 class="h4">Timeline</h2>
+<p>Slot creation: {{ exam.slot_creation_start or 'Not set' }} to {{ exam.slot_creation_end or 'Not set' }}<br>
+Booking: {{ exam.slot_booking_start or 'Not set' }} to {{ exam.slot_booking_end or 'Not set' }}</p>
+<h2 class="h4">Slots and examiner assignments</h2>
+{% for slot in slots %}
+<div class="card mb-2"><div class="card-body">
+    <strong>Slot #{{ slot.id }}</strong> · {{ slot.date.strftime('%d %b %Y') }} {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }} · {{ slot.status }} · {{ slot.examiner.user.full_name }}
+    {% if slot.assignment_changes %}
+    <ul class="mb-0">
+        {% for change in slot.assignment_changes %}
+        <li>{{ change.changed_at.strftime('%d %b %Y %H:%M') }}: {{ change.previous_examiner.user.full_name }} → {{ change.new_examiner.user.full_name }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div></div>
+{% else %}<p class="text-muted">No slots.</p>{% endfor %}
+<h2 class="h4 mt-4">Bookings and evaluations</h2>
+{% for booking in bookings %}
+<div class="card mb-2"><div class="card-body">
+    <strong>Booking #{{ booking.id }}</strong> · {{ booking.student.full_name }} · {{ booking.status }} · {{ booking.booking_date.strftime('%d %b %Y %H:%M') }}
+    <p class="mb-1">Current slot: #{{ booking.slot.id }} · {{ booking.slot.date.strftime('%d %b %Y') }} {{ booking.slot.start_time.strftime('%H:%M') }}</p>
+    {% if booking.changes %}
+    <strong>Reschedules</strong>
+    <ul>{% for change in booking.changes %}<li>{{ change.changed_at.strftime('%d %b %Y %H:%M') }}: slot #{{ change.previous_slot.id }} → slot #{{ change.new_slot.id }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if booking.evaluation %}
+    <p class="mb-1">Result: {{ booking.evaluation.total_marks }} / {{ exam.max_marks }} · Evaluated by {{ booking.evaluation.examiner.user.full_name }} · {{ booking.evaluation.evaluated_at.strftime('%d %b %Y %H:%M') }}</p>
+    {% if booking.evaluation.remarks %}<p class="mb-1">Feedback: {{ booking.evaluation.remarks }}</p>{% endif %}
+    {% if booking.evaluation.criterion_scores %}
+    <ul class="mb-0">{% for score in booking.evaluation.criterion_scores %}<li>{{ score.rubric.criterion_name }}: {{ score.marks_awarded }} / {{ score.rubric.max_marks }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% endif %}
+</div></div>
+{% else %}<p class="text-muted">No bookings.</p>{% endfor %}
+<a class="btn btn-link" href="{{ url_for('admin.examinations') }}">Back to examinations</a>
+{% endblock %}
