@@ -338,6 +338,10 @@ def edit_timeline(exam_id):
             booking.status == "Booked" for slot in exam.slots for booking in slot.bookings
         ):
             flash("Evaluate or cancel all active bookings before completing an examination.", "danger")
+        elif status == "Completed" and any(
+            datetime.combine(slot.date, slot.end_time) > datetime.now() for slot in exam.slots
+        ):
+            flash("All examination slots must finish before results can be published.", "danger")
         else:
             for field, value in dates.items():
                 setattr(exam, field, value)

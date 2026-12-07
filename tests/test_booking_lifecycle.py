@@ -239,6 +239,87 @@ class BookingLifecycleTests(unittest.TestCase):
         self.assertEqual(own_result.status_code, 200)
         self.assertIn(b"Private feedback", own_result.data)
 
+    def test_full_admin_examiner_student_result_flow(self):
+        from models import Booking, Course, Examination, ExaminationRubric, ExaminationSlot, User
+
+        client = self.app.test_client()
+
+        def act_as(user_id):
+            with client.session_transaction() as session:
+                session["_user_id"] = str(user_id)
+                session["_fresh"] = True
+
+        with self.app.app_context():
+            admin_id = User.query.filter_by(role="admin").one().id
+            examiner_profile_id = self.db.session.get(User, self.examiner_id).examiner_profile.id
+        act_as(admin_id)
+        self.assertEqual(client.post("/admin/courses/new", data={"code": "FLOW", "name": "Flow Course"}).status_code, 302)
+        with self.app.app_context():
+            course_id = Course.query.filter_by(code="FLOW").one().id
+        self.assertEqual(client.post("/admin/examinations/new", data={
+            "course_id": course_id, "name": "Flow Viva", "exam_type": "Viva",
+            "duration": 30, "max_marks": 100,
+        }).status_code, 302)
+        with self.app.app_context():
+            exam_id = Examination.query.filter_by(name="Flow Viva").one().id
+        self.assertEqual(client.post(f"/admin/examinations/{exam_id}/edit", data={
+            "course_id": course_id, "name": "Flow Viva", "exam_type": "Viva",
+            "duration": 30, "max_marks": 100, "examiner_ids": examiner_profile_id,
+        }).status_code, 302)
+        self.assertEqual(client.post(f"/admin/examinations/{exam_id}/rubrics/new", data={
+            "criterion_name": "Viva answers", "max_marks": 100, "weightage": 100,
+        }).status_code, 302)
+        now = datetime.now()
+
+        def timeline(status, creation_start, creation_end, booking_start, booking_end):
+            return client.post(f"/admin/examinations/{exam_id}/timeline", data={
+                "status": status,
+                "slot_creation_start": creation_start.strftime("%Y-%m-%dT%H:%M"),
+                "slot_creation_end": creation_end.strftime("%Y-%m-%dT%H:%M"),
+                "slot_booking_start": booking_start.strftime("%Y-%m-%dT%H:%M"),
+                "slot_booking_end": booking_end.strftime("%Y-%m-%dT%H:%M"),
+            })
+
+        self.assertEqual(timeline("Slot Creation", now - timedelta(hours=1), now + timedelta(hours=1),
+                                  now + timedelta(hours=2), now + timedelta(hours=3)).status_code, 302)
+        act_as(self.examiner_id)
+        slot_date = (now + timedelta(days=2)).date()
+        self.assertEqual(client.post(f"/examiner/examinations/{exam_id}/slots/new", data={
+            "date": slot_date.isoformat(), "start_time": "10:00", "end_time": "11:00", "max_capacity": 1,
+        }).status_code, 302)
+        with self.app.app_context():
+            slot_id = ExaminationSlot.query.filter_by(examination_id=exam_id).one().id
+            rubric_id = ExaminationRubric.query.filter_by(examination_id=exam_id).one().id
+        act_as(admin_id)
+        self.assertEqual(timeline("Booking Open", now - timedelta(hours=3), now - timedelta(hours=2),
+                                  now - timedelta(hours=1), now + timedelta(hours=1)).status_code, 302)
+        act_as(self.student_id)
+        self.assertEqual(client.post(f"/student/slots/{slot_id}/book").status_code, 302)
+        with self.app.app_context():
+            booking = Booking.query.filter_by(slot_id=slot_id, student_id=self.student_id).one()
+            self.assertEqual(booking.status, "Booked")
+            booking_id = booking.id
+        act_as(self.examiner_id)
+        self.assertEqual(client.post(f"/examiner/bookings/{booking_id}/evaluate", data={
+            f"score_{rubric_id}": "91", "remarks": "Clear answers",
+        }).status_code, 302)
+        act_as(self.student_id)
+        self.assertNotIn(b"Clear answers", client.get("/student/history").data)
+        act_as(admin_id)
+        self.assertEqual(timeline("Completed", now - timedelta(hours=4), now - timedelta(hours=3),
+                                  now - timedelta(hours=2), now - timedelta(hours=1)).status_code, 200)
+        with self.app.app_context():
+            slot = self.db.session.get(ExaminationSlot, slot_id)
+            slot.date = (now - timedelta(days=1)).date()
+            self.db.session.commit()
+        self.assertEqual(timeline("Completed", now - timedelta(hours=4), now - timedelta(hours=3),
+                                  now - timedelta(hours=2), now - timedelta(hours=1)).status_code, 302)
+        act_as(self.student_id)
+        result = client.get(f"/student/bookings/{booking_id}")
+        self.assertEqual(result.status_code, 200)
+        self.assertIn(b"Clear answers", result.data)
+        self.assertIn(b"91", result.data)
+
 
 if __name__ == "__main__":
     unittest.main()
