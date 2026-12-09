@@ -301,6 +301,10 @@ class BookingLifecycleTests(unittest.TestCase):
             slot_id = ExaminationSlot.query.filter_by(examination_id=exam_id).one().id
             rubric_id = ExaminationRubric.query.filter_by(examination_id=exam_id).one().id
         act_as(admin_id)
+        self.assertEqual(client.post(f"/admin/examinations/{exam_id}/rubrics/{rubric_id}/edit", data={
+            "criterion_name": "Viva answers", "max_marks": 100,
+            "weightage": 100, "description": "Updated rubric",
+        }).status_code, 302)
         self.assertEqual(timeline("Draft", now - timedelta(hours=1), now + timedelta(hours=1),
                                   now + timedelta(hours=2), now + timedelta(hours=3)).status_code, 200)
         self.assertEqual(timeline("Booking Open", now - timedelta(hours=3), now - timedelta(hours=2),

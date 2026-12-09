@@ -196,34 +196,13 @@ def rubrics(exam_id):
     )
 
 
-@admin_bp.route("/examinations/<int:exam_id>/rubrics/new", methods=["GET", "POST"])
+@admin_bp.route("/examinations/<int:exam_id>/rubrics/new", methods=["GET", "POST"], endpoint="create_rubric")
+@admin_bp.route("/examinations/<int:exam_id>/rubrics/<int:rubric_id>/edit", methods=["GET", "POST"], endpoint="edit_rubric")
 @role_required("admin")
-def create_rubric(exam_id):
+def rubric_form(exam_id, rubric_id=None):
     exam = _get_examination(exam_id)
-    if request.method == "POST":
-        name = request.form.get("criterion_name", "").strip()
-        marks = request.form.get("max_marks", type=float)
-        weightage = request.form.get("weightage", type=float)
-        error = _rubric_error(exam, None, name, marks, weightage)
-        if error:
-            flash(error, "danger")
-        else:
-            db.session.add(ExaminationRubric(
-                examination=exam, criterion_name=name, max_marks=marks,
-                weightage=weightage, description=request.form.get("description", "").strip(),
-            ))
-            db.session.commit()
-            flash("Rubric criterion added.", "success")
-            return redirect(url_for("admin.rubrics", exam_id=exam_id))
-    return render_template("admin/rubric_form.html", exam=exam, rubric=None)
-
-
-@admin_bp.route("/examinations/<int:exam_id>/rubrics/<int:rubric_id>/edit", methods=["GET", "POST"])
-@role_required("admin")
-def edit_rubric(exam_id, rubric_id):
-    exam = _get_examination(exam_id)
-    rubric = db.session.get(ExaminationRubric, rubric_id)
-    if rubric is None or rubric.examination_id != exam_id:
+    rubric = db.session.get(ExaminationRubric, rubric_id) if rubric_id is not None else None
+    if rubric_id is not None and (rubric is None or rubric.examination_id != exam_id):
         abort(404)
     if request.method == "POST":
         name = request.form.get("criterion_name", "").strip()
@@ -232,15 +211,19 @@ def edit_rubric(exam_id, rubric_id):
         error = _rubric_error(exam, rubric, name, marks, weightage)
         if error:
             flash(error, "danger")
-        elif EvaluationScore.query.filter_by(rubric_id=rubric_id).first():
+        elif rubric and EvaluationScore.query.filter_by(rubric_id=rubric_id).first():
             flash("A criterion with submitted scores cannot be changed.", "danger")
         else:
+            created = rubric is None
+            if created:
+                rubric = ExaminationRubric(examination=exam)
+                db.session.add(rubric)
             rubric.criterion_name = name
             rubric.max_marks = marks
             rubric.weightage = weightage
             rubric.description = request.form.get("description", "").strip()
             db.session.commit()
-            flash("Rubric criterion updated.", "success")
+            flash("Rubric criterion added." if created else "Rubric criterion updated.", "success")
             return redirect(url_for("admin.rubrics", exam_id=exam_id))
     return render_template("admin/rubric_form.html", exam=exam, rubric=rubric)
 
