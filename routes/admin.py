@@ -91,43 +91,18 @@ def examinations():
     return render_template("admin/examinations.html", examinations=exams)
 
 
-@admin_bp.route("/examinations/new", methods=["GET", "POST"])
+@admin_bp.route("/examinations/new", methods=["GET", "POST"], endpoint="create_examination")
+@admin_bp.route("/examinations/<int:exam_id>/edit", methods=["GET", "POST"], endpoint="edit_examination")
 @role_required("admin")
-def create_examination():
-    courses = Course.query.filter_by(status="Active").order_by(Course.code).all()
-    if request.method == "POST":
-        course_id = request.form.get("course_id", type=int)
-        course = db.session.get(Course, course_id) if course_id else None
-        name = request.form.get("name", "").strip()
-        exam_type = request.form.get("exam_type", "")
-        duration = request.form.get("duration", type=int)
-        max_marks = request.form.get("max_marks", type=int)
-        if course is None or course.status != "Active":
-            flash("Choose an active course.", "danger")
-        elif not name or len(name) > 150 or exam_type not in EXAM_TYPES:
-            flash("Enter a valid examination name and type.", "danger")
-        elif duration is None or duration <= 0 or max_marks is None or max_marks <= 0:
-            flash("Duration and maximum marks must be positive whole numbers.", "danger")
-        else:
-            exam = Examination(
-                course=course, name=name, exam_type=exam_type,
-                duration=duration, max_marks=max_marks,
-            )
-            db.session.add(exam)
-            db.session.commit()
-            flash("Examination created.", "success")
-            return redirect(url_for("admin.examinations"))
-    return render_template("admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES, exam=None)
-
-
-@admin_bp.route("/examinations/<int:exam_id>/edit", methods=["GET", "POST"])
-@role_required("admin")
-def edit_examination(exam_id):
-    exam = db.session.get(Examination, exam_id)
-    if exam is None:
+def examination_form(exam_id=None):
+    exam = db.session.get(Examination, exam_id) if exam_id is not None else None
+    if exam_id is not None and exam is None:
         abort(404)
-    courses = Course.query.order_by(Course.code).all()
-    approved_examiners = ExaminerProfile.query.filter_by(status="approved").join(User).order_by(User.full_name).all()
+    courses = Course.query.order_by(Course.code)
+    if exam is None:
+        courses = courses.filter_by(status="Active")
+    approved_examiners = (ExaminerProfile.query.filter_by(status="approved")
+                          .join(User).order_by(User.full_name).all()) if exam else []
     if request.method == "POST":
         course_id = request.form.get("course_id", type=int)
         course = db.session.get(Course, course_id) if course_id else None
@@ -135,32 +110,37 @@ def edit_examination(exam_id):
         exam_type = request.form.get("exam_type", "")
         duration = request.form.get("duration", type=int)
         max_marks = request.form.get("max_marks", type=int)
-        examiner_ids = request.form.getlist("examiner_ids")
+        examiner_ids = request.form.getlist("examiner_ids") if exam else []
         selected_examiners = ExaminerProfile.query.filter(
             ExaminerProfile.id.in_(examiner_ids), ExaminerProfile.status == "approved"
         ).all() if examiner_ids else []
-        if course is None or (course.status != "Active" and course.id != exam.course_id):
+        if course is None or (course.status != "Active" and (exam is None or course.id != exam.course_id)):
             flash("Choose an active course.", "danger")
         elif not name or len(name) > 150 or exam_type not in EXAM_TYPES:
             flash("Enter a valid examination name and type.", "danger")
         elif duration is None or duration <= 0 or max_marks is None or max_marks <= 0:
             flash("Duration and maximum marks must be positive whole numbers.", "danger")
-        elif sum(rubric.max_marks for rubric in exam.rubrics) > max_marks:
+        elif exam and sum(rubric.max_marks for rubric in exam.rubrics) > max_marks:
             flash("Maximum marks cannot be less than the total rubric marks.", "danger")
         elif len(selected_examiners) != len(set(examiner_ids)):
             flash("Choose only approved examiners.", "danger")
         else:
+            created = exam is None
+            if created:
+                exam = Examination()
+                db.session.add(exam)
             exam.course = course
             exam.name = name
             exam.exam_type = exam_type
             exam.duration = duration
             exam.max_marks = max_marks
-            exam.assigned_examiners = selected_examiners
+            if not created:
+                exam.assigned_examiners = selected_examiners
             db.session.commit()
-            flash("Examination updated.", "success")
+            flash("Examination created." if created else "Examination updated.", "success")
             return redirect(url_for("admin.examinations"))
     return render_template(
-        "admin/examination_form.html", courses=courses, exam_types=EXAM_TYPES,
+        "admin/examination_form.html", courses=courses.all(), exam_types=EXAM_TYPES,
         exam=exam, approved_examiners=approved_examiners,
     )
 
