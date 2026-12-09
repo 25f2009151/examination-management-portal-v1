@@ -10,7 +10,7 @@ auth_bp = Blueprint("auth", __name__)
 def _check_registration_form(username, email, full_name, password, confirm_password):
     if not username or not email or not full_name or not password:
         return "Please fill in all required fields."
-    if confirm_password and password != confirm_password:
+    if password != confirm_password:
         return "Passwords do not match."
     existing = User.query.filter(
         (User.username == username) | (User.email == email)

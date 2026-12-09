@@ -336,6 +336,24 @@ class BookingLifecycleTests(unittest.TestCase):
         self.assertIn(b"Clear answers", result.data)
         self.assertIn(b"91", result.data)
 
+    def test_auth_rejects_missing_confirmation_and_invalid_session_id(self):
+        from models import User
+
+        self.assertNotEqual(self.app.secret_key, "emp-dev-secret-key")
+        self.assertTrue(os.path.isfile(os.path.join(self.app.instance_path, "secret_key")))
+        client = self.app.test_client()
+        response = client.post("/register/student", data={
+            "username": "unconfirmed", "email": "unconfirmed@example.com",
+            "full_name": "Unconfirmed", "password": "example", "confirm_password": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(User.query.filter_by(username="unconfirmed").first())
+        with client.session_transaction() as session:
+            session["_user_id"] = "invalid"
+            session["_fresh"] = True
+        self.assertEqual(client.get("/student/dashboard").status_code, 302)
+
 
 if __name__ == "__main__":
     unittest.main()

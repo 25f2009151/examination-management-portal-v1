@@ -1,4 +1,5 @@
 import os
+import secrets
 from flask import Flask, redirect, render_template, url_for
 from flask_login import current_user
 
@@ -28,12 +29,24 @@ def create_app(config_class=Config):
     app.config.from_object(config_class)
 
     os.makedirs(app.instance_path, exist_ok=True)
+    if not app.secret_key:
+        key_path = os.path.join(app.instance_path, "secret_key")
+        try:
+            with open(key_path, "x", encoding="utf-8") as key_file:
+                key_file.write(secrets.token_hex(32))
+        except FileExistsError:
+            pass
+        with open(key_path, encoding="utf-8") as key_file:
+            app.secret_key = key_file.read().strip()
     db.init_app(app)
     login_manager.init_app(app)
 
     @login_manager.user_loader
     def load_user(user_id):
-        return db.session.get(User, int(user_id))
+        try:
+            return db.session.get(User, int(user_id))
+        except (TypeError, ValueError):
+            return None
 
     with app.app_context():
         db.create_all()
