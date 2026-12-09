@@ -301,6 +301,8 @@ class BookingLifecycleTests(unittest.TestCase):
             slot_id = ExaminationSlot.query.filter_by(examination_id=exam_id).one().id
             rubric_id = ExaminationRubric.query.filter_by(examination_id=exam_id).one().id
         act_as(admin_id)
+        self.assertEqual(timeline("Draft", now - timedelta(hours=1), now + timedelta(hours=1),
+                                  now + timedelta(hours=2), now + timedelta(hours=3)).status_code, 200)
         self.assertEqual(timeline("Booking Open", now - timedelta(hours=3), now - timedelta(hours=2),
                                   now - timedelta(hours=1), now + timedelta(hours=1)).status_code, 302)
         act_as(self.student_id)
@@ -324,6 +326,10 @@ class BookingLifecycleTests(unittest.TestCase):
             self.db.session.commit()
         self.assertEqual(timeline("Completed", now - timedelta(hours=4), now - timedelta(hours=3),
                                   now - timedelta(hours=2), now - timedelta(hours=1)).status_code, 302)
+        self.assertEqual(timeline("Closed", now - timedelta(hours=4), now - timedelta(hours=3),
+                                  now - timedelta(hours=2), now - timedelta(hours=1)).status_code, 200)
+        with self.app.app_context():
+            self.assertEqual(self.db.session.get(Examination, exam_id).status, "Completed")
         act_as(self.student_id)
         result = client.get(f"/student/bookings/{booking_id}")
         self.assertEqual(result.status_code, 200)

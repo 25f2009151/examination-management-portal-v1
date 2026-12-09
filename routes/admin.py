@@ -315,6 +315,10 @@ def edit_timeline(exam_id):
             flash("Choose a valid examination status.", "danger")
         elif invalid_date:
             flash("Enter valid dates and times.", "danger")
+        elif status == "Draft" and exam.slots:
+            flash("An examination with slots cannot return to Draft.", "danger")
+        elif exam.status == "Completed" and status != "Completed":
+            flash("A completed examination cannot be reopened.", "danger")
         elif status != "Draft" and any(value is None for value in dates.values()):
             flash("Set all four window dates before advancing beyond Draft.", "danger")
         elif any(dates.values()) and not all(dates.values()):
