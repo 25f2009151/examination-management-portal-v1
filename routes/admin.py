@@ -33,50 +33,38 @@ def courses():
     return render_template("admin/courses.html", courses=Course.query.order_by(Course.code).all())
 
 
-@admin_bp.route("/courses/new", methods=["GET", "POST"])
+@admin_bp.route("/courses/new", methods=["GET", "POST"], endpoint="create_course")
+@admin_bp.route("/courses/<int:course_id>/edit", methods=["GET", "POST"], endpoint="edit_course")
 @role_required("admin")
-def create_course():
-    if request.method == "POST":
-        code = request.form.get("code", "").strip().upper()
-        name = request.form.get("name", "").strip()
-        description = request.form.get("description", "").strip()
-        if not code or not name or len(code) > 30 or len(name) > 150:
-            flash("Enter a course code and name within the allowed lengths.", "danger")
-        elif Course.query.filter(func.lower(Course.code) == code.lower()).first():
-            flash("That course code already exists.", "danger")
-        else:
-            db.session.add(Course(code=code, name=name, description=description))
-            db.session.commit()
-            flash("Course created.", "success")
-            return redirect(url_for("admin.courses"))
-    return render_template("admin/course_form.html", course=None)
-
-
-@admin_bp.route("/courses/<int:course_id>/edit", methods=["GET", "POST"])
-@role_required("admin")
-def edit_course(course_id):
-    course = db.session.get(Course, course_id)
-    if course is None:
+def course_form(course_id=None):
+    course = db.session.get(Course, course_id) if course_id is not None else None
+    if course_id is not None and course is None:
         abort(404)
     if request.method == "POST":
         code = request.form.get("code", "").strip().upper()
         name = request.form.get("name", "").strip()
         description = request.form.get("description", "").strip()
-        status = request.form.get("status", "")
-        existing = Course.query.filter(func.lower(Course.code) == code.lower(), Course.id != course_id).first()
+        duplicate = Course.query.filter(func.lower(Course.code) == code.lower())
+        if course is not None:
+            duplicate = duplicate.filter(Course.id != course.id)
         if not code or not name or len(code) > 30 or len(name) > 150:
             flash("Enter a course code and name within the allowed lengths.", "danger")
-        elif existing:
+        elif duplicate.first():
             flash("That course code already exists.", "danger")
-        elif status not in ("Active", "Inactive"):
+        elif course is not None and request.form.get("status") not in ("Active", "Inactive"):
             flash("Choose a valid course status.", "danger")
         else:
+            created = course is None
+            if created:
+                course = Course()
+                db.session.add(course)
             course.code = code
             course.name = name
             course.description = description
-            course.status = status
+            if not created:
+                course.status = request.form["status"]
             db.session.commit()
-            flash("Course updated.", "success")
+            flash("Course created." if created else "Course updated.", "success")
             return redirect(url_for("admin.courses"))
     return render_template("admin/course_form.html", course=course)
 

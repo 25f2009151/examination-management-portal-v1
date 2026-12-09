@@ -354,6 +354,27 @@ class BookingLifecycleTests(unittest.TestCase):
             session["_fresh"] = True
         self.assertEqual(client.get("/student/dashboard").status_code, 302)
 
+    def test_course_edit_keeps_existing_routes(self):
+        from models import Course, User
+
+        with self.app.app_context():
+            course = Course(code="EDIT", name="Before")
+            self.db.session.add(course)
+            self.db.session.commit()
+            course_id = course.id
+            admin_id = User.query.filter_by(role="admin").one().id
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_user_id"] = str(admin_id)
+            session["_fresh"] = True
+        self.assertEqual(client.get("/admin/courses/new").status_code, 200)
+        self.assertEqual(client.post(f"/admin/courses/{course_id}/edit", data={
+            "code": "EDIT", "name": "After", "description": "", "status": "Inactive",
+        }).status_code, 302)
+        with self.app.app_context():
+            course = self.db.session.get(Course, course_id)
+            self.assertEqual((course.name, course.status), ("After", "Inactive"))
+
 
 if __name__ == "__main__":
     unittest.main()
