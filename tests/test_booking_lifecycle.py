@@ -192,15 +192,25 @@ class BookingLifecycleTests(unittest.TestCase):
                                    start_time=datetime.strptime("10:00", "%H:%M").time(),
                                    end_time=datetime.strptime("11:00", "%H:%M").time(),
                                    max_capacity=1, available_seats=1)
-            self.db.session.add_all([other, slot])
+            conflict = ExaminationSlot(examination=exam, examiner=other.examiner_profile,
+                                       date=slot.date, start_time=slot.start_time, end_time=slot.end_time,
+                                       max_capacity=1, available_seats=1)
+            self.db.session.add_all([other, slot, conflict])
             self.db.session.commit()
-            slot_id, first_id, other_id = slot.id, first.id, other.examiner_profile.id
+            slot_id, conflict_id, first_id, other_id = slot.id, conflict.id, first.id, other.examiner_profile.id
             admin_id = User.query.filter_by(role="admin").one().id
 
         client = self.app.test_client()
         with client.session_transaction() as session:
             session["_user_id"] = str(admin_id)
             session["_fresh"] = True
+        blocked = client.post(f"/admin/slots/{slot_id}/reassign", data={"examiner_id": other_id})
+        self.assertEqual(blocked.status_code, 200)
+        with self.app.app_context():
+            slot = self.db.session.get(ExaminationSlot, slot_id)
+            self.assertEqual(slot.examiner_id, first_id)
+            self.db.session.delete(self.db.session.get(ExaminationSlot, conflict_id))
+            self.db.session.commit()
         self.assertEqual(client.post(f"/admin/slots/{slot_id}/reassign",
                                      data={"examiner_id": other_id}).status_code, 302)
         with self.app.app_context():

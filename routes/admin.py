@@ -410,6 +410,14 @@ def reassign_slot(slot_id):
                             if profile.id == request.form.get("examiner_id", type=int)), None)
         if replacement is None:
             flash("Choose an approved examiner assigned to this examination.", "danger")
+        elif ExaminationSlot.query.filter(
+            ExaminationSlot.examiner_id == replacement.id,
+            ExaminationSlot.date == slot.date,
+            ExaminationSlot.start_time < slot.end_time,
+            ExaminationSlot.end_time > slot.start_time,
+            ExaminationSlot.status != "Cancelled",
+        ).first():
+            flash("That examiner already has a slot at this time.", "danger")
         else:
             slot.assignment_changes.append(SlotAssignmentChange(
                 previous_examiner_id=slot.examiner_id, new_examiner_id=replacement.id,
