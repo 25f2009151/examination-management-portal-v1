@@ -65,8 +65,10 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
-@auth_bp.route("/register/student", methods=["GET", "POST"])
-def register_student():
+@auth_bp.route("/register/student", methods=["GET", "POST"], defaults={"role": "student"}, endpoint="register_student")
+@auth_bp.route("/register/examiner", methods=["GET", "POST"], defaults={"role": "examiner"}, endpoint="register_examiner")
+def register(role):
+    template = f"auth/register_{role}.html"
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -80,64 +82,29 @@ def register_student():
         error = _check_registration_form(username, email, full_name, password, confirm_password)
         if error:
             flash(error, "danger")
-            return render_template("auth/register_student.html")
+            return render_template(template)
 
-        student = User(
+        user = User(
             username=username,
             email=email,
             full_name=full_name,
-            role="student",
-            roll_number=roll_number or None,
+            role=role,
+            roll_number=(roll_number or None) if role == "student" else None,
             phone=phone or None,
             department=department or None,
         )
-        student.set_password(password)
-        db.session.add(student)
+        user.set_password(password)
+        if role == "examiner":
+            user.examiner_profile = ExaminerProfile(
+                name=full_name, contact_details=phone or email,
+                department=department or None, status="pending",
+            )
+        db.session.add(user)
         db.session.commit()
 
-        flash("Student registration successful. Please log in.", "success")
+        flash("Student registration successful. Please log in." if role == "student"
+              else "Examiner registration submitted. Waiting for admin approval.",
+              "success" if role == "student" else "info")
         return redirect(url_for("auth.login"))
 
-    return render_template("auth/register_student.html")
-
-
-@auth_bp.route("/register/examiner", methods=["GET", "POST"])
-def register_examiner():
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        full_name = request.form.get("full_name", "").strip()
-        phone = request.form.get("phone", "").strip()
-        department = request.form.get("department", "").strip()
-        password = request.form.get("password", "")
-        confirm_password = request.form.get("confirm_password", "")
-
-        error = _check_registration_form(username, email, full_name, password, confirm_password)
-        if error:
-            flash(error, "danger")
-            return render_template("auth/register_examiner.html")
-
-        examiner = User(
-            username=username,
-            email=email,
-            full_name=full_name,
-            role="examiner",
-            phone=phone or None,
-            department=department or None,
-        )
-        examiner.set_password(password)
-        profile = ExaminerProfile(
-            user=examiner,
-            name=full_name,
-            contact_details=phone or email,
-            department=department or None,
-            status="pending",
-        )
-        db.session.add(examiner)
-        db.session.add(profile)
-        db.session.commit()
-
-        flash("Examiner registration submitted. Waiting for admin approval.", "info")
-        return redirect(url_for("auth.login"))
-
-    return render_template("auth/register_examiner.html")
+    return render_template(template)

@@ -353,6 +353,21 @@ class BookingLifecycleTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         with self.app.app_context():
             self.assertIsNone(User.query.filter_by(username="unconfirmed").first())
+        for role in ("student", "examiner"):
+            response = client.post(f"/register/{role}", data={
+                "username": f"new{role}", "email": f"new{role}@example.com",
+                "full_name": f"New {role}", "password": "example",
+                "confirm_password": "example", "roll_number": "R123",
+            })
+            self.assertEqual(response.status_code, 302)
+            with self.app.app_context():
+                user = User.query.filter_by(username=f"new{role}").one()
+                self.assertEqual(user.role, role)
+                if role == "examiner":
+                    self.assertEqual(user.examiner_profile.status, "pending")
+                    self.assertIsNone(user.roll_number)
+                else:
+                    self.assertEqual(user.roll_number, "R123")
         with client.session_transaction() as session:
             session["_user_id"] = "invalid"
             session["_fresh"] = True
