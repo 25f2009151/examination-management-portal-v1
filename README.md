@@ -8,6 +8,25 @@ An Examination Management Portal web application built for **Modern Application 
 - **Frontend:** Jinja2 templates, HTML, CSS, Bootstrap
 - **Database:** SQLite (created programmatically)
 
+## Setup and run
+
+Use Python 3.12. From the project folder:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Open `http://127.0.0.1:5000`. On the first run, the app creates `instance/emp.db` and an admin account. Log in with username `admin` and password `admin123`. Students and examiners can register from the home page; an admin must approve an examiner before they can use examiner pages.
+
+To run the automated tests from the project folder:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
 ## Issues & fixes
 
 - **M0:** Initialized repo had an empty `README.md` on `origin/main` from GitHub setup; overwrote it with the project overview and `.gitignore` rules so `venv/`, `__pycache__/`, `*.db`, and `instance/` are excluded cleanly.
